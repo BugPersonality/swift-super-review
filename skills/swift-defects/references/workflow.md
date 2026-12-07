@@ -3,7 +3,7 @@
 Инструкция для оркестратора. Читайте и применяйте совместно с:
 - [Phase 0 — Профилирование проекта](shared/phase0-profile.md)
 - [Версионные гейты iOS/Swift](shared/version-gates.md)
-- [Codex Harness (наследование модели)](shared/codex-harness.md)
+- [Codex Harness](shared/codex-harness.md) / [FreeHand Harness](shared/freehand-harness.md) (наследование модели)
 - [Слепой 5-линейный Challenger](shared/challenger-core.md)
 - [Шаблон находки](shared/finding-template.md)
 - [Контракт отчёта](shared/output-contract.md)

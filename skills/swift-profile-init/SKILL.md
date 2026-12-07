@@ -3,7 +3,7 @@ name: swift-profile-init
 description: "Опциональный генератор и обновитель локального профиля проекта (~/.codex/swift-craft/<project-slug>/profile.md, zero-footprint вне рабочего репо; либо .super-review/profile.md при явном --in-repo): сканирует систему сборки, ios_min, флаги Swift Concurrency, зоны (BDUI/SwiftUI/UIKit), DesignSystem и линтеры, показывает черновик на русском и записывает профиль только после подтверждения пользователя."
 disable-model-invocation: true
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # Swift Profile Init (`$swift-profile-init`)

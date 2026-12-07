@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { lstat, mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -27,6 +28,7 @@ const EXPECTED_SHARED_FILES = [
   "challenger-core.md",
   "codex-harness.md",
   "finding-template.md",
+  "freehand-harness.md",
   "output-contract.md",
   "phase0-profile.md",
   "project-memory.md",
@@ -100,13 +102,13 @@ test("CLI entrypoints scripts/build.ts and scripts/validate.ts exit 0 on real re
   });
   assert.match(
     buildRun.stdout,
-    new RegExp(`Built swift-super-review ${pkg.version.replace(/\./g, "\\.")}: synced 7 shared file\\(s\\) into 8 skill\\(s\\)`),
+    new RegExp(`Built swift-super-review ${pkg.version.replace(/\./g, "\\.")}: synced 8 shared file\\(s\\) into 8 skill\\(s\\)`),
   );
 
   const validateRun = await execFileAsync(process.execPath, [join(ROOT, "scripts", "validate.ts")], {
     cwd: ROOT,
   });
-  assert.match(validateRun.stdout, /Validated 8 skill\(s\).*and 7 shared module\(s\): 0 errors\./);
+  assert.match(validateRun.stdout, /Validated 8 skill\(s\).*and 8 shared module\(s\): 0 errors\./);
 });
 
 test("Codex plugin and marketplace manifests are valid JSON and match package.json", async () => {
@@ -508,5 +510,49 @@ test("evaluation fixtures exist with prompt, expected rubric, and source/diff ar
     assert.equal(await exists(join(base, "expected.md")), true, `Missing expected.md in evals/${evalDir}`);
     assert.equal(await exists(join(base, "PR.diff")), true, `Missing PR.diff in evals/${evalDir}`);
     assert.equal(await exists(join(base, "Package.swift")), true, `Missing Package.swift in evals/${evalDir}`);
+  }
+});
+
+test("v1.4.0 FreeHand dual-harness adapter and scripts/install.sh work cleanly without polluting work repos", async () => {
+  const fh = await readFile(join(ROOT, "shared", "freehand-harness.md"), "utf8");
+  assert.match(fh, /freehand login/i);
+  assert.match(fh, /~\/\.freehand\/skills\//);
+  assert.match(fh, /~\/\.codex\/swift-craft\/<project-slug>\//);
+  assert.match(fh, /freehand -p/);
+  assert.match(fh, /git status --porcelain/);
+  assert.match(fh, /NEVER hardcode a model identifier/i);
+  assert.match(fh, /without a built-in sandbox/i);
+
+  const installScript = join(ROOT, "scripts", "install.sh");
+  assert.equal(await exists(installScript), true, "Missing scripts/install.sh");
+
+  // Run scripts/install.sh against an isolated temporary HOME for --all and --uninstall
+  const tempHome = await mkdtemp(join(tmpdir(), "ssr-install-test-"));
+  try {
+    const env = { ...process.env, HOME: tempHome };
+    const installRes = await execFileAsync("bash", [installScript, "--all"], { cwd: ROOT, env });
+    assert.match(installRes.stdout, /Linked 8 skill\(s\) into .*\/\.codex\/skills/);
+    assert.match(installRes.stdout, /Linked 8 skill\(s\) into .*\/\.freehand\/skills/);
+
+    for (const target of [".codex", ".freehand"]) {
+      for (const skill of EXPECTED_SKILLS) {
+        const linkPath = join(tempHome, target, "skills", skill);
+        const info = await lstat(linkPath);
+        assert.equal(info.isSymbolicLink(), true, `Expected symlink at ${linkPath}`);
+      }
+    }
+
+    const uninstallRes = await execFileAsync("bash", [installScript, "--all", "--uninstall"], { cwd: ROOT, env });
+    assert.match(uninstallRes.stdout, /Removed 8 skill symlink\(s\) from .*\/\.codex\/skills/);
+    assert.match(uninstallRes.stdout, /Removed 8 skill symlink\(s\) from .*\/\.freehand\/skills/);
+
+    for (const target of [".codex", ".freehand"]) {
+      for (const skill of EXPECTED_SKILLS) {
+        const linkPath = join(tempHome, target, "skills", skill);
+        assert.equal(await exists(linkPath), false, `Expected symlink removed at ${linkPath}`);
+      }
+    }
+  } finally {
+    await rm(tempHome, { recursive: true, force: true });
   }
 });

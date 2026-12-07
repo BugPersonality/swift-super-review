@@ -1,9 +1,9 @@
 {
   "name": "swift-super-review",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
-  "description": "Swift-only Codex plugin for OpenAI Codex CLI & Codex App: proof-by-trace code review, spec-gated exemplar-driven implementation ($swift-craft), and zero-footprint local style learning ($swift-learn) across SwiftUI, UIKit hybrid, BDUI, and iOS 15–27.",
+  "description": "Swift-only plugin for OpenAI Codex CLI/App and Microsoft FreeHand: proof-by-trace code review, spec-gated exemplar-driven implementation ($swift-craft), and zero-footprint local style learning ($swift-learn) across SwiftUI, UIKit hybrid, BDUI, and iOS 15–27.",
   "license": "MIT",
   "engines": {
     "node": ">=22.6.0"

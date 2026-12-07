@@ -7,7 +7,7 @@ an apology.
 References:
 - [Version gates & Hard iOS Target Lock](shared/version-gates.md)
 - [Project memory contract](shared/project-memory.md)
-- [Codex orchestration harness](shared/codex-harness.md)
+- [Codex orchestration harness](shared/codex-harness.md) / [FreeHand orchestration harness](shared/freehand-harness.md)
 - [Spec Gate template](spec-gate-template.md)
 
 ## 1. Hard iOS Target Lock & Concurrency Safety
@@ -80,9 +80,10 @@ References:
 ## 6. Isolated `De-Slop / Code-Simplifier` Pass (`> ~50` Changed LOC or Multi-File)
 
 To beat **Self-Conditioning** (justifying your own extra checks in the same context window), spawn
-**1 fresh read-only Codex child** per [the Codex harness](shared/codex-harness.md) with zero
-generator reasoning history (omit model/effort overrides so it inherits the active session model
-and effort; omit `agent_type`):
+**1 fresh read-only child** per [the Codex harness](shared/codex-harness.md) or
+[the FreeHand harness](shared/freehand-harness.md) (`freehand -p`) with zero generator reasoning
+history (omit model/effort overrides so it inherits the active session model and effort; omit
+`agent_type` in Codex):
 
 - **Pass only:** exact `git diff` + touched file paths, Phase 0 `Context Packet`, opened Golden
   Exemplar path(s), loaded `taste-rules.md` / `gotchas.md` excerpt,

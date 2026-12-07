@@ -4,7 +4,7 @@
 
 # Swift Super Review
 
-**Набор скилов для OpenAI Codex CLI и Codex App**, который помогает **писать и ревьюить Swift / iOS код** (`SwiftUI`, `UIKit`-гибрид, `BDUI`) так, чтобы он выглядел как код вашей команды и спокойно проходил MR — без нейрослопа, лишних проверок и советов из недоступных версий iOS.
+**Набор скилов для OpenAI Codex CLI / Codex App и Microsoft FreeHand**, который помогает **писать и ревьюить Swift / iOS код** (`SwiftUI`, `UIKit`-гибрид, `BDUI`) так, чтобы он выглядел как код вашей команды и спокойно проходил MR — без нейрослопа, лишних проверок и советов из недоступных версий iOS.
 
 - **Подстраивается под ваш проект**, а не навязывает чужую архитектуру (`BDUI`, нативный `SwiftUI`, `MVVM`, `TCA`, `UIKit` спокойно живут в одном репо).
 - **Уважает ваш минимальный iOS-таргет** (`iOS 15–27`): если в проекте `iOS 15/16`, агент не будет предлагать `@Observable` или фичи из `iOS 18/26`.
@@ -15,19 +15,39 @@
 
 ## Быстрый старт (1 минута)
 
-Склонируйте репозиторий и подключите скилы в Codex (работает сразу в **Codex CLI** и **Codex App**):
+Склонируйте репозиторий и подключите скилы сразу в **Codex** и/или **Microsoft FreeHand**:
 
 ```bash
 git clone https://github.com/BugPersonality/swift-super-review.git ~/tools/swift-super-review
 
-mkdir -p ~/.codex/skills
-for s in ~/tools/swift-super-review/skills/*; do
-  ln -sfn "$s" ~/.codex/skills/"$(basename "$s")"
-done
+# Поставить сразу в оба инструмента (~/.codex/skills и ~/.freehand/skills):
+~/tools/swift-super-review/scripts/install.sh --all
+
+# Или выборочно:
+# ~/tools/swift-super-review/scripts/install.sh --codex
+# ~/tools/swift-super-review/scripts/install.sh --freehand
 ```
 
-Откройте новый чат в Codex в папке вашего iOS-проекта — команды готовы.  
+Откройте новый чат в папке вашего iOS-проекта:
+- в **Codex CLI / Codex App** вызывайте через `$`: `$swift-craft`, `$swift-review`, `$swift-learn`;
+- в **Microsoft FreeHand** вызывайте через `/`: `/swift-craft`, `/swift-review`, `/swift-learn` *(общая память `~/.codex/swift-craft/<project-slug>/` работает в обоих инструментах!)*.
+
 Чтобы обновиться позже, достаточно одной команды: `git -C ~/tools/swift-super-review pull`.
+
+<details>
+<summary>Подключение к Microsoft FreeHand (подписка ChatGPT / Codex + MCP)</summary>
+
+1. Установите `freehand-ai` и войдите через свою подписку ChatGPT Plus / Pro (Codex):
+   ```bash
+   pip install freehand-ai   # или: curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh | sh
+   freehand login            # браузерный OAuth-вход (токены сохраняются в ~/.freehand/auth.json)
+   ```
+2. При необходимости подключите рабочий MCP через `freehand mcp` и запускайте `freehand` в корне iOS-репозитория.
+3. В FreeHand плагин автоматически переключается на `freehand-harness.md`: спавнит параллельных Readers, слепого Challenger-а и De-Slop Simplifier-а через `freehand -p`, чистит сырые логи в редактируемой истории и сверяет `git status` до/после ревью.
+
+> ⚠️ **Безопасность:** FreeHand — альфа-инструмент **без встроенного sandbox** (`bash` запускается с правами вашего пользователя). Используйте его только в доверенных рабочих репозиториях (и держите `Spec Gate` включённым).
+
+</details>
 
 <details>
 <summary>Альтернативный способ: установка как локального плагина в Codex App / CLI</summary>
@@ -134,7 +154,8 @@ $swift-review проверь текущие изменения, фокус: ai-s
 <details>
 <summary>Как это устроено под капотом (защита от нейрослопа и деградации памяти)</summary>
 
-- **Zero-runtime и наследование модели:** чистые Markdown-инструкции без демонов и npm-зависимостей; все сабагенты наследуют вашу текущую модель и effort в Codex (никакого хардкода моделей).
+- **Dual-Harness (Codex + FreeHand):** один и тот же набор из 8 навыков и одна общая память стиля работают в Codex CLI/App (`codex-harness.md`) и Microsoft FreeHand (`freehand-harness.md` с параллельными `freehand -p` воркерами, самоочисткой истории и Read-Only `git status` guard).
+- **Zero-runtime и наследование модели:** чистые Markdown-инструкции без демонов и npm-зависимостей; все сабагенты наследуют вашу текущую модель и effort в Codex или `~/.freehand/config.json` (никакого хардкода моделей).
 - **Утвердительные правила (*Affirmative Reflex*):** в `taste-rules.md` хранятся только позитивные Swift-сниппеты (без многострочных блоков плохого кода), чтобы не срабатывал эффект «розового слона» в attention модели.
 - **Правило системной границы:** валидация и `.unknown`-фоллбэки ставятся на внешних границах (BDUI/API JSON, диплинки, ввод пользователя); внутри слоёв приложение доверяет типам Swift без лишних `guard`/`if`.
 - **Изолированный `De-Slop / Code-Simplifier`:** в `$swift-craft` на нетривиальных диффах (`> ~50` LOC) запускается свежий субагент без истории генерации, чья единственная задача — упрощать и удалять лишнее.

@@ -1,8 +1,10 @@
 # Workflow
 
-For the orchestrator. Follow [the Codex harness](shared/codex-harness.md) for
-spawning fresh parallel readers and challengers (inheriting the active Codex
-session model and effort unless explicitly overridden by the user).
+For the orchestrator. Follow [the Codex harness](shared/codex-harness.md) in
+Codex CLI/App, or [the FreeHand harness](shared/freehand-harness.md) when
+running inside Microsoft FreeHand (headless `freehand -p` fan-out + Read-Only
+`git status` guard), inheriting the active session model and effort unless
+explicitly overridden by the user.
 
 Extract from the user prompt only: review target, optional ticket ID/URL,
 optional FFD/spec path or requirements text, optional `focus:` filter, optional

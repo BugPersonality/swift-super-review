@@ -3,7 +3,7 @@ name: swift-craft
 description: "Spec-gated, exemplar-driven Swift, SwiftUI, BDUI, and UIKit implementation skill that writes scoped code in your project's and personal learned style without AI inventions, reinvented components, or target-version drift."
 disable-model-invocation: true
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # Swift Craft

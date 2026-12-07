@@ -3,7 +3,7 @@ name: swift-tests
 description: "Глубокий read-only аудит XCTest и Swift Testing: AI-тесты «для галочки», слабые проверки (мутационная стойкость), флаки в async/concurrency-тестах и платформенные ограничения iOS (жёсткий запрет Exit Tests на iOS Simulator/Device)."
 disable-model-invocation: true
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # Swift Tests Review (`$swift-tests`)

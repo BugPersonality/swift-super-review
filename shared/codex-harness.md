@@ -2,6 +2,8 @@
 
 This plugin runs natively in **OpenAI Codex CLI** (`codex` / `codex exec`) and **Codex App** with zero custom runtime, zero background daemons, and zero bundled MCP servers.
 
+> **Dual-Harness Routing:** Use this harness in **Codex CLI / Codex App** (`$swift-*`). When running inside **Microsoft FreeHand** (`freehand-ai`, `/swift-*` with a single `bash` tool), follow [freehand-harness.md](freehand-harness.md) instead — both harnesses share the exact same skills and out-of-repo memory (`~/.codex/swift-craft/<project-slug>/`).
+
 ## 1. Model & Reasoning Effort Inheritance (Critical Rule)
 
 - **NEVER hardcode a model identifier or override reasoning effort** when spawning child agents.

@@ -3,7 +3,7 @@ name: swift-review
 description: "Codex-first unified read-only review of Swift, SwiftUI, UIKit, and BDUI PRs or local diffs: catches AI over-engineering, reinvented components, shared blast radius, View hygiene drift, and target-locked runtime defects."
 disable-model-invocation: true
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # Swift Review
@@ -48,8 +48,9 @@ user confirmation).
 ## Run
 
 Orchestrate through [the Codex harness](references/shared/codex-harness.md)
-(inheriting the active Codex session model and reasoning effort unless
-explicitly overridden by the user) following
+(or [the FreeHand harness](references/shared/freehand-harness.md) when running
+inside Microsoft FreeHand as `/swift-review`) — inheriting the active session
+model and reasoning effort unless explicitly overridden by the user — following
 [the workflow](references/workflow.md):
 
 1. Run [Phase 0 profiling](references/shared/phase0-profile.md) to build the

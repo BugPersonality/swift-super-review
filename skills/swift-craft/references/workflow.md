@@ -9,7 +9,7 @@ References:
 - [Phase 0 profiling](shared/phase0-profile.md)
 - [Project memory contract](shared/project-memory.md)
 - [Version gates & Hard iOS Target Lock](shared/version-gates.md)
-- [Codex orchestration harness](shared/codex-harness.md)
+- [Codex orchestration harness](shared/codex-harness.md) / [FreeHand orchestration harness](shared/freehand-harness.md)
 - [Spec Gate template](spec-gate-template.md)
 - [Pre-delivery Self-Check](self-check.md)
 
@@ -161,9 +161,11 @@ Before delivering the result to the user:
    [self-check.md](self-check.md).
 4. **Isolated `De-Slop / Code-Simplifier` Pass (Beats Self-Conditioning — recommended for `> ~50`
    changed LOC or multi-file edits):**
-   - Following [the Codex harness](shared/codex-harness.md), spawn **1 fresh read-only Codex
-     child** with **zero generator reasoning history** (inheriting the active session model and
-     reasoning effort — **never hardcode a model or override effort**, omit `agent_type`).
+   - Following [the Codex harness](shared/codex-harness.md) (or
+     [the FreeHand harness](shared/freehand-harness.md) via `freehand -p` when running in
+     Microsoft FreeHand), spawn **1 fresh read-only child** with **zero generator reasoning
+     history** (inheriting the active session model and reasoning effort — **never hardcode a model
+     or override effort**, omit `agent_type` in Codex / `--model` in FreeHand).
    - **Strict Simplifier Mandate:** instruct the child that its **ONLY** job is to **delete and
      simplify** — NEVER suggest new features, extra defensive `guard`s, or new abstractions. It
      checks the diff strictly for:

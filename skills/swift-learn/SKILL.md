@@ -3,7 +3,7 @@ name: swift-learn
 description: "Self-learning personal Swift/SwiftUI/BDUI style & MR-blocker distiller that learns from your own git history, manual post-AI edits, past MR/PR review comments (from-mr), and inline chat corrections into zero-footprint out-of-repo local memory (~/.codex/swift-craft/<project-slug>/)."
 disable-model-invocation: true
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # Swift Learn (`$swift-learn`)
