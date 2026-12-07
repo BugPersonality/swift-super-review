@@ -1,252 +1,162 @@
 # Swift Super Review
 
-**Swift-only плагин для OpenAI Codex CLI и Codex App**, объединяющий **proof-by-trace код-ревью**, **spec-gated разработку в вашем стиле (`$swift-craft`)** и **самообучаемую локальную память стиля без следов в рабочем репозитории (`$swift-learn`)** для `SwiftUI`, `UIKit`-гибридов и `BDUI` / Server-Driven UI (`iOS 15–27`, `Swift 5.9–6.4`).
+**Набор скилов для OpenAI Codex CLI и Codex App**, который помогает **писать и ревьюить Swift / iOS код** (`SwiftUI`, `UIKit`-гибрид, `BDUI`) так, чтобы он выглядел как код вашей команды и спокойно проходил MR — без нейрослопа, лишних проверок и советов из недоступных версий iOS.
 
-Построен по принципам zero-runtime (без своих MCP-серверов, демонов и npm-зависимостей): все навыки опираются на единое ядро Phase 0 (`ios_min` Hard Target Lock, флаги Swift Concurrency, по-модульные зоны), опциональную внешнюю память `~/.codex/swift-craft/<project-slug>/` и **слепой 5-линейный Challenger**, который отсекает галлюцинации, чужую архитектуру и API выше вашего минимального iOS-таргета.
-
----
-
-## Ключевые особенности
-
-- **100% Swift / iOS:** никаких чужих языков, лишних адаптеров и шума.
-- **Замкнутый цикл обучения под прохождение командных MR без следов в корпоративном репо:**
-  `$swift-learn bootstrap` / `$swift-learn from-mr` → `$swift-craft` → `$swift-review` → `$swift-learn` (плюс авто-захват доп. замечаний из чата через **Inline Compound Hook**)
-  Вся личная память проекта (`profile.md`, `exemplars.md`, `taste-rules.md`, `components-index.md`, опциональный `gotchas.md`) живёт **строго вне рабочего репозитория** — в `~/.codex/swift-craft/<project-slug>/`. Ни одного лишнего файла и ни одной правки `.gitignore` в рабочем git-репо.
-- **Жёсткий Target Lock (`iOS 15–27`, `Swift 5.9–6.4`):** Phase 0 читает реальные манифесты сборки (`Package.swift`, `Tuist`, `XcodeGen`, `.xcodeproj`, `.xcconfig`, `Podfile`, `Bazel`), извлекает `ios_min` и различает три состояния флагов конкурентности (`explicit_on` / `explicit_off` / `unset_inherited`) для `SWIFT_APPROACHABLE_CONCURRENCY` и `SWIFT_DEFAULT_ACTOR_ISOLATION`. На проектах с `ios_min: 15.0` или `16.0` **все** iOS 17+ API (`@Observable`, `ScrollPosition`, Liquid Glass, `Observations`, `@State`-макрос) строго заблокированы.
-- **По-модульная адаптация и теговая загрузка памяти (без догматизма):** один репозиторий может совмещать `BDUI`, нативный `SwiftUI` (MV / MVVM / TCA / кастом) и `UIKit`-гибрид. Контекст резолвится по строгому приоритету:
-  `~/.codex/swift-craft/<project-slug>/` → опциональный `.super-review/profile.md` → `AGENTS.md`/`ARCHITECTURE.md` → `.swiftlint.yml`/`.swiftformat` → 3–5 свежих соседних файлов.
-  Из `taste-rules.md` подгружаются **только теги, совпадающие с файлами задачи** (`[dto]`, `[bdui-widget]`, `[swiftui-view]`, `[uikit-hybrid]`, `[architecture]`, `[reuse]`, `[scope]`, `[naming]`, `[tests]`), с жёстким бюджетом **≤ 10–12 правил на тег**.
-- **Прицельная борьба со «слопом» и переусложнением (и при написании, и при ревью):**
-  - *Spec Gate с явными допущениями (`$swift-craft`, Karpathy Think Before Coding):* короткий план на 10–15 строк с выбранным Golden Exemplar, готовыми компонентами из `DesignSystem`/`SharedUI`, явными допущениями и списком файлов, которые **не трогаем**.
-  - *System Boundary Rule (Trust Internal Code):* валидация и `.unknown`-фоллбэки ставятся **строго на внешних границах** (BDUI/API JSON, диплинки, ввод пользователя, миграции); внутри `View` / `ViewModel` / `Mapper` доверяем типам Swift без параноидальных `guard`/`if`.
-  - *Автоматический Verify Harness + изолированный `De-Slop / Code-Simplifier` (`$swift-craft`):* сам прогоняет локальные `swiftlint`/`swiftformat`/`swift-format` по изменённым файлам, а на диффах `> ~50` LOC запускает отдельный чистый проход упростителя (без истории рассуждений генератора — против Self-Conditioning), который **только режет и упрощает** по Снифф-тесту сеньора.
-  - *Affirmative Reflex + CMI + ETH Zurich + ACE Micro-Delta (`$swift-learn`):* правила хранятся в утвердительном формате (только позитивный Swift-сниппет, без многострочных `// ❌` блоков — защита от эффекта «розового слона»), проходят перекрёстную проверку конфликтов (CMI) по всем тегам, привязываются узким `applies_to:`, помечаются `added: YYYY-MM` (с отзывом устаревших правил в `compact`) и `source: MR #...`, и обновляются только точечными микро-дельтами.
-  - *AI Slop & Deletion Test / Велосипед vs Blast Radius / Гигиена View (`$swift-review`):* ловит протоколы ради 1 реализации, внутренние спекулятивные `guard`/условия, переусложнение моделей, велосипеды (с точным путём аналога), правки общих компонентов и логику/лишний `@State` во `View`.
-- **Слепой 5-линейный Challenger:** получает только очищенные claims + код + `Project Profile` (без рассуждений Reader-а). Верифицированные правила из `taste-rules.md` (с совпавшим тегом и соблюдением `ios_min`) признаются авторитетной **Level 2 Policy** (`stands`), а ошибки трассировки, API выше `ios_min`, чужие теги, навязывание чужой архитектуры и дублирование `SwiftLint`/`SwiftFormat` гарантированно отклоняются (`falls`).
-- **Наследование модели сессии Codex:** никакой зашитой модели — все дочерние агенты используют текущую модель и reasoning effort вашей сессии Codex CLI / Codex App.
-- **Русский язык по умолчанию** (термины, пути, символы и Swift-сниппеты на английском; по явному запросу переключается на английский).
+- **Подстраивается под ваш проект**, а не навязывает чужую архитектуру (`BDUI`, нативный `SwiftUI`, `MVVM`, `TCA`, `UIKit` спокойно живут в одном репо).
+- **Уважает ваш минимальный iOS-таргет** (`iOS 15–27`): если в проекте `iOS 15/16`, агент не будет предлагать `@Observable` или фичи из `iOS 18/26`.
+- **Учится вашему стилю и причинам возврата MR** — по вашим прошлым коммитам, комментариям коллег из MR и вашим правкам.
+- **Ноль следов в рабочем репозитории:** вся память хранится локально на вашем компьютере в `~/.codex/swift-craft/<project-slug>/`. Ни одного лишнего файла и никаких правок `.gitignore` в корпоративном git.
 
 ---
 
-## Состав плагина (8 навыков)
+## Быстрый старт (1 минута)
 
-| Навык | Назначение | Граница записи |
-| :--- | :--- | :--- |
-| **`$swift-review`** | **Единая точка входа для ревью.** Полное ревью PR/диффа: Phase 0 + локальная память (`taste-rules.md`/`exemplars.md`/`gotchas.md`, zero-config если нет) + 4 базовые линзы + условные Perf/Tests + зонные профили + Blind Challenger + Inline Compound Hook для ваших доп. замечаний. | Read-only в репо (микро-дельта в `~/.codex/swift-craft/` только по подтверждению) |
-| **`$swift-craft`** | **Spec-gated разработка в вашем стиле.** Читает Golden Exemplar, нужные теги/`applies_to:` из `taste-rules.md` и `DesignSystem`/`components-index.md`, показывает 10–15-строчный Spec Gate, пишет код после «ок», сам прогоняет локальный `swiftlint`/`swiftformat` по изменённым файлам + Complexity-Parity self-check. | Код приложения **только после Spec Gate** (ноль конфигов в репо) |
-| **`$swift-learn`** | **Самообучаемая память стиля и MR-блокеров.** 5 режимов: `from-diff` (по ручным правкам поверх AI), **`from-mr`** (майнинг принятых комментов коллег из прошлых MR/PR), `bootstrap` (по вашим git-коммитам), `note` (`$swift-learn запомни ...`), `compact` (анти-слоп чистка и бюджет ≤ 10–12 правил/тег). | **Только** `~/.codex/swift-craft/<slug>/` (ACE micro-delta после подтверждения; ноль правок в репо) |
-| **`$swift-defects`** | Глубокий точечный аудит багов, крашей, утечек памяти/`Task`, actor reentrancy, lifecycle и BDUI-декодинга. | Read-only |
-| **`$swift-design`** | Глубокий аудит архитектуры, оверинжиниринга, переиспользования и blast radius общих компонентов. | Read-only |
-| **`$swift-perf`** | Глубокий аудит производительности SwiftUI/iOS: инвалидации `body`, `List` vs `LazyVStack`, декодирование картинок, SwiftData `@ModelActor`/CoreData/GRDB, main-thread нагрузка. | Read-only |
-| **`$swift-tests`** | Аудит `XCTest` и `Swift Testing`: «тесты для галочки», async-флаки, уважение фреймворка репо, запрет Exit Tests на iOS Simulator/Device. | Read-only |
-| **`$swift-profile-init`** | Генератор/обновитель `profile.md` проекта (система сборки, `ios_min`, флаги Swift, зоны BDUI/SwiftUI/UIKit, `DesignSystem`). Показывает черновик и пишет только после подтверждения. | По умолчанию `~/.codex/swift-craft/<slug>/profile.md` (`.super-review/profile.md` только с `--in-repo`) |
-
----
-
-## Замкнутый цикл и Zero-Footprint память (`~/.codex/swift-craft/<project-slug>/`)
-
-Вся память хранится локально на вашей машине, отдельно для каждого репозитория (`<project-slug>` = `<sanitized-repo-basename>-<sha256-hash6>` от корня `git rev-parse --show-toplevel`):
-
-```text
-~/.codex/swift-craft/<project-slug>/
-├── profile.md           # ios_min, система сборки, флаги Swift Concurrency, зоны BDUI/SwiftUI/UIKit
-├── exemplars.md         # Ссылки на живые эталонные файлы в рабочем репо + 1–2 строки «почему эталон»
-├── taste-rules.md       # Компактные ❌ / ✅ правила по тегам и applies_to: (макс. 10–12 правил/тег)
-├── components-index.md  # Каталог готовых компонентов DesignSystem / SharedUI / BDUI/Core (1 строка = 1 компонент)
-└── gotchas.md           # Опционально: невыводимые проектные грабли и причины возврата MR (≤ 20 записей)
-```
-
-> **Гарантия zero-footprint:** ни `$swift-learn`, ни `$swift-craft`, ни `$swift-review`, ни `$swift-profile-init` (без `--in-repo`) **никогда** не создают файлы конфигурации/памяти и не трогают `.gitignore` внутри корпоративного репозитория. Если папки `~/.codex/swift-craft/<project-slug>/` ещё нет, `$swift-review` и `$swift-craft` автоматически работают в 100% zero-config режиме по манифестам и соседним файлам.
-
-### Как работает замкнутый цикл
-
-1. **Старт на проекте (один раз — по своим коммитам и прошлым MR):**
-   ```text
-   $swift-learn bootstrap
-   $swift-learn from-mr
-   ```
-   `bootstrap` сканирует **только ваши** прошлые Swift-коммиты (`git log --author=...`), а `from-mr` вытаскивает **принятые повторяющиеся замечания коллег из прошлых MR/PR** (через подключённый GitLab/GitHub/Bitbucket MCP, read-only `glab`/`gh` или вставленные треды) и сохраняет с пометкой `source: MR #...` и `applies_to:` в `~/.codex/swift-craft/<project-slug>/`.
-2. **Написание новой фичи или виджета:**
-   ```text
-   $swift-craft реализуй BDUI-виджет промо-баннера по тикету IOS-1422
-   ```
-   Открывает подходящий Golden Exemplar, подгружает только нужные теги (`[bdui-widget]`, `[dto]`, `[reuse]`, `[scope]`), проверяет `components-index.md`, показывает 10–15-строчный **Spec Gate** и пишет код только после подтверждения.
-3. **Независимое ревью перед PR:**
-   ```text
-   $swift-review проверь мои текущие локальные изменения по задаче IOS-1422
-   ```
-   Автоматически проверяет не только баги, Target Lock и AI-slop, но и соответствие активным тегам вашего `taste-rules.md` и эталонам `exemplars.md` через Blind Challenger.
-4. **Дообучение на ваших ручных правках (перед коммитом):**
-   ```text
-   $swift-learn
-   ```
-   Сравнивает базовый AI-код с тем, что вы поправили руками, отсекает одноразовую бизнес-логику и предлагает 1–3 компактных `❌ / ✅` правила.
-   Также в любой момент можно сохранить правило одной фразой или почистить разросшуюся память:
-   ```text
-   $swift-learn запомни для DTO: не плодить 6 top-level Response, делать 1 корневой Response + private extension
-   $swift-learn compact
-   ```
-
-Примеры готовых файлов:
-- [examples/taste-rules-example.md](examples/taste-rules-example.md) — пример `taste-rules.md` (`[dto]`, `[bdui-widget]`, `[swiftui-view]`, `[reuse]`, `[scope]`).
-- [examples/profile-bdui-hybrid.md](examples/profile-bdui-hybrid.md) — пример `profile.md` для гибридного iOS 15/16 проекта (`Tuist` + `SPM` + `BDUI` + `SwiftUI MVVM` + `UIKit` + `DesignSystem`).
-
----
-
-## Установка и запуск в Codex CLI и Codex App
-
-> Требуется установленный **Codex CLI** или **Codex App**. Для пересборки/валидации самого репозитория плагина достаточно **Node.js ≥ 22.6** (внешние npm-пакеты не нужны).
-
-### Вариант 1: Установка как локального плагина Codex (Codex App и Codex CLI)
-
-В репозитории уже подготовлены стандартные манифесты `.codex-plugin/plugin.json` и `.agents/plugins/marketplace.json`.
-
-1. Клонируйте репозиторий локально (например, в `~/tools/swift-super-review`):
-   ```bash
-   git clone <URL_вашего_репозитория> ~/tools/swift-super-review
-   ```
-2. **В Codex App:**
-   - Откройте **Plugins / Marketplace → Add Local Plugin / Marketplace** и укажите путь `~/tools/swift-super-review`.
-   - Включите плагин **Swift Super Review**.
-3. **В Codex CLI:**
-   - Зарегистрируйте плагин/маркетплейс из `~/tools/swift-super-review` через меню плагинов Codex (`/plugins`) либо подключите навыки напрямую в пользовательскую директорию навыков (Вариант 2 ниже — работает в любой версии CLI мгновенно).
-
-### Вариант 2: Быстрое подключение навыков напрямую в `~/.codex/skills`
-
-Подходит для мгновенного запуска в **Codex CLI** и **Codex App** во всех проектах без доп. настройки:
+Склонируйте репозиторий и подключите скилы в Codex (работает сразу в **Codex CLI** и **Codex App**):
 
 ```bash
+git clone https://github.com/BugPersonality/swift-super-review.git ~/tools/swift-super-review
+
 mkdir -p ~/.codex/skills
 for s in ~/tools/swift-super-review/skills/*; do
   ln -sfn "$s" ~/.codex/skills/"$(basename "$s")"
 done
 ```
 
-После этого перезапустите сессию Codex (или откройте новый чат) — все 8 навыков (`$swift-review`, `$swift-craft`, `$swift-learn`, `$swift-defects`, `$swift-design`, `$swift-perf`, `$swift-tests`, `$swift-profile-init`) станут доступны по явному вызову.
+Откройте новый чат в Codex в папке вашего iOS-проекта — команды готовы.  
+Чтобы обновиться позже, достаточно одной команды: `git -C ~/tools/swift-super-review pull`.
 
-### Примеры запуска
+<details>
+<summary>Альтернативный способ: установка как локального плагина в Codex App / CLI</summary>
 
-**Локальные изменения (unstaged + staged):**
-```text
-$swift-review проверь мои текущие локальные изменения
-```
+В репозитории уже подготовлены манифесты `.codex-plugin/plugin.json` и `.agents/plugins/marketplace.json`.
 
-**PR или ветка с фокусом:**
-```text
-$swift-review проверь diff относительно main, фокус: ai-slop и reuse
-```
+- **Codex App:** откройте **Plugins / Marketplace → Add Local Plugin / Marketplace**, выберите папку `~/tools/swift-super-review` и включите **Swift Super Review**.
+- **Codex CLI:** добавьте локальный маркетплейс из `~/tools/swift-super-review` через `/plugins`.
 
-**Неинтерактивный запуск в `codex exec`:**
-```bash
-codex exec '$swift-review проверь git diff origin/main...HEAD'
-```
-
-**Разработка и обучение стилю:**
-```text
-$swift-learn bootstrap
-$swift-craft добавь экран деталей промокода по FFD docs/ffd/promo-details.md
-$swift-learn
-$swift-learn запомни для BDUI-виджетов: неизвестный тип всегда декодируется в .unknown без краша экрана
-$swift-learn compact
-```
-
-**Точечные проверки:**
-```text
-$swift-defects проверь PR #418 на утечки Task и баги BDUI-декодинга
-$swift-perf проверь экран CatalogFeedView на лишние перерисовки и работу со списком
-$swift-design проверь правки в Modules/DesignSystem на blast radius
-$swift-tests проверь новые тесты в CheckoutTests
-```
+</details>
 
 ---
 
-## Работа с контекстом задачи: ваш MCP и FFD-документы
+## 3 главные команды на каждый день
 
-Сам плагин **не ставит и не запускает никаких MCP-серверов**. Но если в вашей сессии Codex уже подключён MCP (например, Jira, Linear, YouTrack, GitHub, Notion, Confluence), оркестратор `$swift-review` или `$swift-craft` в **Phase 0** выполнит **только read-вызов** для получения описания задачи и критериев приёмки.
+В обычной работе достаточно помнить всего три команды:
 
-**1. Передача тикета через ваш подключённый MCP:**
-```text
-$swift-review проверь diff относительно develop по задаче IOS-1422 (прочитай тикет через мой MCP)
-```
+| Команда | Зачем нужна | Пример запуска |
+| :--- | :--- | :--- |
+| **`$swift-craft`** | **Писать код** в стиле проекта и без выдумок | `$swift-craft сделай BDUI-виджет промо-баннера по тикету IOS-1422` |
+| **`$swift-review`** | **Проверить свой дифф или PR** перед MR | `$swift-review проверь мои изменения относительно develop` |
+| **`$swift-learn`** | **Научить агента** вашему стилю и правилам MR | `$swift-learn` *(или `bootstrap` / `from-mr` / `запомни ...`)* |
 
-**2. Передача FFD / спецификации файлом или текстом:**
-```text
-$swift-review проверь текущие изменения по FFD docs/ffd/checkout-promo.md
-```
+### Как выглядит обычный рабочий цикл
 
-**3. Режим `diff-only` (без тикета и FFD):**
-Если задачу не передавать, Phase 0 автоматически включает `task_source: diff-only` — ревьюер **не додумывает** бизнес-требования и проверяет баги, внутреннюю связность кода, переиспользование, ваши `taste-rules.md` и гигиену модуля.
-
----
-
-## Профиль проекта (`$swift-profile-init`)
-
-Если нужен только быстрый профиль без git-обучения, запустите:
-```text
-$swift-profile-init
-```
-Навык просканирует манифесты сборки, линтеры и папки модулей, покажет компактный черновик (35–60 строк) и после вашего одобрения запишет его по умолчанию в **`~/.codex/swift-craft/<project-slug>/profile.md`** (ноль следов в рабочем репо).
-
-Если вы хотите закоммитить профиль для всей команды, передайте явный opt-in:
-```text
-$swift-profile-init --in-repo
-```
-Тогда после подтверждения профиль будет сохранён в `.super-review/profile.md` (пример — [examples/profile-bdui-hybrid.md](examples/profile-bdui-hybrid.md)).
-
----
-
-## Разработка и проверка плагина
-
-Общие правила живут в одном месте — `shared/*.md` (7 модулей). Скрипт сборки копирует их в `skills/<skill>/references/shared/` и синхронизирует версию из `package.json` в `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json` и `skills/*/SKILL.md`.
-
-```bash
-# 1. Собрать shared/ -> skills/*/references/shared/ и синхронизировать манифесты
-npm run build
-
-# 2. Проверить схемы, ссылки, отсутствие дрифта shared/, хардкода моделей, /Users/ и чужих языков
-npm run validate
-
-# 3. Запустить контрактные тесты
-npm test
-```
-
-> **Правило:** никогда не редактируйте файлы внутри `skills/*/references/shared/` вручную — меняйте источник в `shared/` и запускайте `npm run build`.
-
----
-
-## Как запушить плагин в личный GitHub-репозиторий
-
-Репозиторий уже инициализирован с веткой `main`. Чтобы сохранить его в свой GitHub:
-
-### Через GitHub CLI (`gh`)
-```bash
-cd /path/to/swift-super-review
-
-# Проверка перед пушем
-npm run build && npm run validate && npm test
-
-# Коммит
-git add .
-git commit -m "feat: add swift-craft, swift-learn, and zero-footprint local project memory"
-
-# Создать приватный (или --public) репозиторий и запушить
-gh repo create swift-super-review --private --source=. --remote=origin --push
-```
-
-### Или вручную через HTTPS/SSH
-1. Создайте пустой репозиторий `swift-super-review` на GitHub (без README и `.gitignore`).
-2. Выполните:
-   ```bash
-   cd /path/to/swift-super-review
-   npm run build && npm run validate && npm test
-   git add .
-   git commit -m "feat: add swift-craft, swift-learn, and zero-footprint local project memory"
-   git remote add origin git@github.com:<ВАШ_ЛОГИН>/swift-super-review.git
-   git push -u origin main
+1. **Один раз в начале работы с проектом** обучите память на своих коммитах и прошлых MR:
+   ```text
+   $swift-learn bootstrap
+   $swift-learn from-mr
    ```
+2. **Пишете новую фичу через `$swift-craft`:**
+   - Агент сначала открывает ваш живой файл-эталон, проверяет готовые компоненты `DesignSystem` / `BDUI/Core` и показывает короткий **чертёж на 10–15 строк ДО кода** (какие файлы создаёт, что переиспользует, какие общие файлы **не трогает** и какие есть допущения).
+   - После вашего «ок» пишет код, сам прогоняет локальный `swiftlint` / `swiftformat` по изменённым файлам и отдельным чистым проходом вырезает лишние `guard`, обёртки и переусложнённые модели.
+3. **Проверяете изменения перед MR через `$swift-review`:**
+   - Работает в режиме **read-only** (код не трогает).
+   - Ловит реальные баги, выдумки AI, велосипеды (с точным путём готового компонента), опасные правки общих модулей, бизнес-логику во `View` и нарушения ваших правил.
+   - Каждая находка проходит через **слепого Challenger-а**, который выкидывает галлюцинации, вкусовщину и советы выше вашего `ios_min`.
+4. **Закрепляете правки через `$swift-learn`:**
+   - Если поправили что-то руками до коммита — вызовите `$swift-learn`, чтобы агент запомнил паттерн.
+   - Если дописали поправку прямо в чате после `$swift-review` или `$swift-craft` — агент сам предложит сохранить её одной строкой в память.
+
+---
+
+## Как устроено самообучение (`$swift-learn`)
+
+| Команда | Когда запускать | Что делает |
+| :--- | :--- | :--- |
+| **`$swift-learn bootstrap`** | 1 раз на старте проекта | Сканирует **только ваши** прошлые коммиты (`git log --author`), выбирает эталонные файлы и собирает стартовые правила. |
+| **`$swift-learn from-mr`** | 1 раз + периодически | Вытаскивает повторяющиеся принятые замечания коллег из прошлых MR (через ваш GitLab/GitHub/Bitbucket MCP, `glab`/`gh` или вставленный текст). |
+| **`$swift-learn`** | После ручных правок за AI | Сравнивает «что написал AI vs как вы поправили руками» и предлагает 1–3 коротких правила. |
+| **`$swift-learn запомни: ...`** | В любой момент в чате | Сразу сохраняет конкретное правило (например: *«для DTO один `Response` + `private extension`, а не 6 структур»*). |
+| **`$swift-learn compact`** | Раз в пару недель | Убирает дубли, битые пути эталонов, конфликты между правилами и устаревшие записи. |
+
+### Где хранится память
+
+Всё лежит локально у вас на машине (отдельно для каждого репозитория):
+
+```text
+~/.codex/swift-craft/<project-slug>/
+├── profile.md           # iOS-таргет, сборка (SPM / Tuist / XcodeGen / Xcode), зоны модулей
+├── exemplars.md         # Ссылки на ваши лучшие живые файлы-эталоны в проекте
+├── taste-rules.md       # Короткие позитивные правила по тегам и маскам файлов (applies_to:)
+├── components-index.md  # Каталог готовых компонентов DesignSystem / SharedUI / BDUI
+└── gotchas.md           # Неочевидные грабли проекта и частые причины возврата MR
+```
+
+- Плагин ничего не записывает без вашего подтверждения — сначала всегда показывает короткий черновик на русском.
+- Если памяти ещё нет, `$swift-review` и `$swift-craft` всё равно работают сразу (ориентируясь на манифесты, линтеры и 3–5 соседних файлов).
+- Посмотреть живые примеры: [examples/taste-rules-example.md](examples/taste-rules-example.md) и [examples/profile-bdui-hybrid.md](examples/profile-bdui-hybrid.md).
+
+---
+
+## Работа с задачами (ваш MCP и FFD)
+
+Плагин не ставит свои MCP-серверы, но умеет **читать** тикеты через MCP, который уже подключён у вас в Codex (Jira, YouTrack, Linear, GitHub, GitLab, Notion), или из локального FFD-файла:
+
+```text
+# Задача через ваш подключённый MCP
+$swift-review проверь diff относительно develop по тикету IOS-1422 (прочитай задачу через мой MCP)
+
+# Спецификация файлом
+$swift-craft реализуй экран промокода по FFD docs/ffd/promo-details.md
+
+# Фокус только на конкретной проблеме
+$swift-review проверь текущие изменения, фокус: ai-slop и reuse
+```
+
+Если тикет не передавать, ревью работает в режиме `diff-only` и не додумывает бизнес-требования.
+
+---
+
+## Дополнительные точечные команды
+
+Нужны не каждый день — используйте, когда хочется глубоко проверить только одну область:
+
+- **`$swift-defects`** — глубокий поиск багов, крашей, утечек памяти/`Task`, проблем конкурентности и BDUI-декодинга.
+- **`$swift-design`** — архитектура, границы модулей, оверинжиниринг и проверка blast radius общих компонентов.
+- **`$swift-perf`** — тормоза SwiftUI: лишние перерисовки `body`, `List` vs `LazyVStack`, картинки, main thread, SwiftData / CoreData / GRDB.
+- **`$swift-tests`** — аудит `XCTest` и `Swift Testing` (ловит «тесты для галочки» и async-флаки; помнит, что Exit Tests не работают на iOS).
+- **`$swift-profile-init`** — отдельно создать/обновить `profile.md` (по умолчанию в `~/.codex/swift-craft/<project-slug>/profile.md`; с флагом `--in-repo` — в `.super-review/profile.md` для команды).
+
+---
+
+<details>
+<summary>Как это устроено под капотом (защита от нейрослопа и деградации памяти)</summary>
+
+- **Zero-runtime и наследование модели:** чистые Markdown-инструкции без демонов и npm-зависимостей; все сабагенты наследуют вашу текущую модель и effort в Codex (никакого хардкода моделей).
+- **Утвердительные правила (*Affirmative Reflex*):** в `taste-rules.md` хранятся только позитивные Swift-сниппеты (без многострочных блоков плохого кода), чтобы не срабатывал эффект «розового слона» в attention модели.
+- **Правило системной границы:** валидация и `.unknown`-фоллбэки ставятся на внешних границах (BDUI/API JSON, диплинки, ввод пользователя); внутри слоёв приложение доверяет типам Swift без лишних `guard`/`if`.
+- **Изолированный `De-Slop / Code-Simplifier`:** в `$swift-craft` на нетривиальных диффах (`> ~50` LOC) запускается свежий субагент без истории генерации, чья единственная задача — упрощать и удалять лишнее.
+- **Гигиена памяти:** лимит 10–12 правил на тег, привязка к маскам путей (`applies_to:`), перекрёстная проверка конфликтов между тегами, дата `added: YYYY-MM` для отзыва устаревших правил и точечные обновления без перезаписи файла целиком.
+- **Автоматическая адаптация к сборке:** сам понимает `SPM`, `Tuist`, `XcodeGen`, `.xcodeproj` / `.xcconfig`, `CocoaPods` и `Bazel`, а также локальные `SwiftLint` / `SwiftFormat` / `swift-format`.
+
+</details>
+
+<details>
+<summary>Для тех, кто дорабатывает сам плагин (build, validate, tests)</summary>
+
+Требуется только **Node.js ≥ 22.6** (внешние пакеты и `npm install` не нужны). Общие модули лежат в `shared/*.md` и раскладываются во все 8 навыков скриптом сборки:
+
+```bash
+npm run build     # синхронизирует shared/ -> skills/*/references/shared/ и версии манифестов
+npm run validate  # проверяет схемы, ссылки, отсутствие дрифта, хардкода моделей и /Users/
+npm test          # запускает контрактные тесты
+```
+
+> Не редактируйте файлы внутри `skills/*/references/shared/` вручную — меняйте исходники в `shared/` и запускайте `npm run build`.
+
+</details>
 
 ---
 
 ## Лицензия и благодарности
 
-Лицензия: [MIT](LICENSE). Архитектурные идеи read-only многопроходного ревью и слепого Challenger вдохновлены [Dankosik/super-review](https://github.com/Dankosik/super-review) — подробности в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Лицензия: [MIT](LICENSE).  
+Архитектурные идеи read-only многопроходного ревью и слепого Challenger вдохновлены [Dankosik/super-review](https://github.com/Dankosik/super-review) — подробности в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
