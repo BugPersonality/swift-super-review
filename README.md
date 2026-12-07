@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/hero.jpg" alt="Swift Super Review" width="360" />
+</p>
+
 # Swift Super Review
 
 **Набор скилов для OpenAI Codex CLI и Codex App**, который помогает **писать и ревьюить Swift / iOS код** (`SwiftUI`, `UIKit`-гибрид, `BDUI`) так, чтобы он выглядел как код вашей команды и спокойно проходил MR — без нейрослопа, лишних проверок и советов из недоступных версий iOS.
