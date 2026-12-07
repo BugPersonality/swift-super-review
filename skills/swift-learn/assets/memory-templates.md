@@ -53,6 +53,7 @@
 ## [dto]
 
 ### Один корневой Response + вложенные модели в `private extension`
+- **applies_to:** `**/*Response.swift`, `**/*DTO.swift`
 - ❌ Не создавать 5–6 верхнеуровневых структур/файлов для вложенных частей одного ответа API.
 - ✅ Объявлять один корневой `struct ...Response: Decodable`, а вложенные подмодели помещать в `private extension`.
 ```swift
@@ -65,7 +66,7 @@ private extension CatalogResponse {
     struct Item: Decodable { let id: String; let price: Decimal }
 }
 ```
-- **Эталон:** `Features/Profile/Data/ProfileResponse.swift`
+- **Эталон:** `Features/Profile/Data/ProfileResponse.swift` · **source:** `MR #412`
 
 ---
 
@@ -169,4 +170,17 @@ struct SummaryCardView: View {
 ## BDUI Core
 - `BDUIActionDispatcher` — `Modules/BDUI/Core/BDUIActionDispatcher.swift` — единая точка обработки серверных экшенов и аналитики для всех виджетов.
 - `BDUIContainerView` — `Modules/BDUI/Core/BDUIContainerView.swift` — базовый контейнер отступов/фона виджета; не модифицировать без явного требования в задаче.
+```
+
+---
+
+## 4. Шаблон `gotchas.md` (опционально, ≤ 20 записей)
+
+```markdown
+# Project Gotchas & MR Traps — <project-name>
+
+> Только невыводимые из соседнего кода проектные грабли и повторяющиеся причины возврата MR (не обзоры архитектуры и не правила линтера). Лимит: ≤ 20 записей. Обновляется через ACE micro-delta (`$swift-learn from-mr` / `note` / Inline Compound Hook).
+
+- **`Modules/BDUI/**`** · `source: MR #389` — Любой новый BDUI-виджет обязан регистрироваться в `BDUIWidgetRegistry.swift` и использовать стабильный `widget.id` с бэкенда (не `UUID()`).
+- **`Features/Checkout/**`** · `source: MR #418` — Не добавлять защитные `guard`/фоллбэки на пустой `cartId` внутри `View`: валидация гарантируется на входе координатора, лишние ветки заворачивают на MR.
 ```

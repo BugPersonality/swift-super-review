@@ -9,18 +9,18 @@
 ## Ключевые особенности
 
 - **100% Swift / iOS:** никаких чужих языков, лишних адаптеров и шума.
-- **Замкнутый цикл обучения и разработки без следов в корпоративном репо:**
-  `$swift-learn bootstrap` → `$swift-craft` → `$swift-review` → `$swift-learn`
-  Вся личная память проекта (`profile.md`, `exemplars.md`, `taste-rules.md`, `components-index.md`) живёт **строго вне рабочего репозитория** — в `~/.codex/swift-craft/<project-slug>/`. Ни одного лишнего файла и ни одной правки `.gitignore` в рабочем git-репо.
+- **Замкнутый цикл обучения под прохождение командных MR без следов в корпоративном репо:**
+  `$swift-learn bootstrap` / `$swift-learn from-mr` → `$swift-craft` → `$swift-review` → `$swift-learn` (плюс авто-захват доп. замечаний из чата через **Inline Compound Hook**)
+  Вся личная память проекта (`profile.md`, `exemplars.md`, `taste-rules.md`, `components-index.md`, опциональный `gotchas.md`) живёт **строго вне рабочего репозитория** — в `~/.codex/swift-craft/<project-slug>/`. Ни одного лишнего файла и ни одной правки `.gitignore` в рабочем git-репо.
 - **Жёсткий Target Lock (`iOS 15–27`, `Swift 5.9–6.4`):** Phase 0 читает реальные манифесты сборки (`Package.swift`, `Tuist`, `XcodeGen`, `.xcodeproj`, `.xcconfig`, `Podfile`, `Bazel`), извлекает `ios_min` и различает три состояния флагов конкурентности (`explicit_on` / `explicit_off` / `unset_inherited`) для `SWIFT_APPROACHABLE_CONCURRENCY` и `SWIFT_DEFAULT_ACTOR_ISOLATION`. На проектах с `ios_min: 15.0` или `16.0` **все** iOS 17+ API (`@Observable`, `ScrollPosition`, Liquid Glass, `Observations`, `@State`-макрос) строго заблокированы.
 - **По-модульная адаптация и теговая загрузка памяти (без догматизма):** один репозиторий может совмещать `BDUI`, нативный `SwiftUI` (MV / MVVM / TCA / кастом) и `UIKit`-гибрид. Контекст резолвится по строгому приоритету:
   `~/.codex/swift-craft/<project-slug>/` → опциональный `.super-review/profile.md` → `AGENTS.md`/`ARCHITECTURE.md` → `.swiftlint.yml`/`.swiftformat` → 3–5 свежих соседних файлов.
   Из `taste-rules.md` подгружаются **только теги, совпадающие с файлами задачи** (`[dto]`, `[bdui-widget]`, `[swiftui-view]`, `[uikit-hybrid]`, `[architecture]`, `[reuse]`, `[scope]`, `[naming]`, `[tests]`), с жёстким бюджетом **≤ 10–12 правил на тег**.
-- **Прицельная ловля «выдумок AI» (и их предотвращение на этапе написания):**
+- **Прицельная борьба со «слопом» и переусложнением (и при написании, и при ревью):**
   - *Spec Gate перед кодом (`$swift-craft`):* короткий план на 10–15 строк с выбранным Golden Exemplar, готовыми компонентами из `DesignSystem`/`SharedUI` и списком файлов, которые **не трогаем**.
-  - *AI Slop & Deletion Test:* протоколы ради одной реализации, лишние прокладки, непрошенные правки вне задачи, `try?` и `@unchecked Sendable` ради заглушения ошибок.
-  - *Велосипед vs Blast Radius:* поиск готовых компонентов в `DesignSystem`/`CoreUI`/`BDUI/Core` (`components-index.md`) и проверка всех вызовов, если PR трогает общий компонент.
-  - *Гигиена View и личный вкус:* бизнес-логика, форматирование, лишний `@State` и расхождения с вашими `taste-rules.md` / `exemplars.md` и соседними экранами модуля.
+  - *Автоматический локальный Verify Harness + Complexity Parity (`$swift-craft`):* сам находит локальные `swiftlint`/`swiftformat`/`swift-format` под конфиги репо, прогоняет их только по изменённым файлам (Loud Hooks, без ручной настройки) и вырезает лишние защитные `guard`/`if`-ветки и переусложнённые модели сверх уровня эталона.
+  - *ETH Zurich + Anti-Slop + ACE Micro-Delta (`$swift-learn`):* память не раздувается «обзорами репо» и slop-советами, правила привязываются к путям/суффиксам (`applies_to:`) и источникам (`source: MR #...`) и обновляются только точечными микро-дельтами.
+  - *AI Slop & Deletion Test / Велосипед vs Blast Radius / Гигиена View (`$swift-review`):* ловит протоколы ради 1 реализации, спекулятивные проверки, велосипеды (с точным путём аналога), правки общих компонентов и логику/лишний `@State` во `View`.
 - **Слепой 5-линейный Challenger:** получает только очищенные claims + код + `Project Profile` (без рассуждений Reader-а). Верифицированные правила из `taste-rules.md` (с совпавшим тегом и соблюдением `ios_min`) признаются авторитетной **Level 2 Policy** (`stands`), а ошибки трассировки, API выше `ios_min`, чужие теги, навязывание чужой архитектуры и дублирование `SwiftLint`/`SwiftFormat` гарантированно отклоняются (`falls`).
 - **Наследование модели сессии Codex:** никакой зашитой модели — все дочерние агенты используют текущую модель и reasoning effort вашей сессии Codex CLI / Codex App.
 - **Русский язык по умолчанию** (термины, пути, символы и Swift-сниппеты на английском; по явному запросу переключается на английский).
@@ -31,9 +31,9 @@
 
 | Навык | Назначение | Граница записи |
 | :--- | :--- | :--- |
-| **`$swift-review`** | **Единая точка входа для ревью.** Полное ревью PR/диффа: Phase 0 + локальная память (`taste-rules.md`/`exemplars.md`, zero-config если нет) + 4 базовые линзы + условные Perf/Tests + зонные профили + Blind Challenger. | Read-only |
-| **`$swift-craft`** | **Spec-gated разработка в вашем стиле.** Читает Golden Exemplar, нужные теги `taste-rules.md` и `DesignSystem`/`components-index.md`, показывает 10–15-строчный Spec Gate и пишет код только после вашего «ок» + встроенный self-check. | Код приложения **только после Spec Gate** (ноль конфигов в репо) |
-| **`$swift-learn`** | **Самообучаемая память стиля.** 4 режима: `bootstrap` (по вашим прошлым git-коммитам), `from-diff` (по вашим правкам поверх AI), `note` (`$swift-learn запомни ...`), `compact` (дедупликация и бюджет ≤ 10–12 правил/тег). | **Только** `~/.codex/swift-craft/<slug>/` (после подтверждения; ноль правок в репо) |
+| **`$swift-review`** | **Единая точка входа для ревью.** Полное ревью PR/диффа: Phase 0 + локальная память (`taste-rules.md`/`exemplars.md`/`gotchas.md`, zero-config если нет) + 4 базовые линзы + условные Perf/Tests + зонные профили + Blind Challenger + Inline Compound Hook для ваших доп. замечаний. | Read-only в репо (микро-дельта в `~/.codex/swift-craft/` только по подтверждению) |
+| **`$swift-craft`** | **Spec-gated разработка в вашем стиле.** Читает Golden Exemplar, нужные теги/`applies_to:` из `taste-rules.md` и `DesignSystem`/`components-index.md`, показывает 10–15-строчный Spec Gate, пишет код после «ок», сам прогоняет локальный `swiftlint`/`swiftformat` по изменённым файлам + Complexity-Parity self-check. | Код приложения **только после Spec Gate** (ноль конфигов в репо) |
+| **`$swift-learn`** | **Самообучаемая память стиля и MR-блокеров.** 5 режимов: `from-diff` (по ручным правкам поверх AI), **`from-mr`** (майнинг принятых комментов коллег из прошлых MR/PR), `bootstrap` (по вашим git-коммитам), `note` (`$swift-learn запомни ...`), `compact` (анти-слоп чистка и бюджет ≤ 10–12 правил/тег). | **Только** `~/.codex/swift-craft/<slug>/` (ACE micro-delta после подтверждения; ноль правок в репо) |
 | **`$swift-defects`** | Глубокий точечный аудит багов, крашей, утечек памяти/`Task`, actor reentrancy, lifecycle и BDUI-декодинга. | Read-only |
 | **`$swift-design`** | Глубокий аудит архитектуры, оверинжиниринга, переиспользования и blast radius общих компонентов. | Read-only |
 | **`$swift-perf`** | Глубокий аудит производительности SwiftUI/iOS: инвалидации `body`, `List` vs `LazyVStack`, декодирование картинок, SwiftData `@ModelActor`/CoreData/GRDB, main-thread нагрузка. | Read-only |
@@ -50,19 +50,21 @@
 ~/.codex/swift-craft/<project-slug>/
 ├── profile.md           # ios_min, система сборки, флаги Swift Concurrency, зоны BDUI/SwiftUI/UIKit
 ├── exemplars.md         # Ссылки на живые эталонные файлы в рабочем репо + 1–2 строки «почему эталон»
-├── taste-rules.md       # Компактные ❌ / ✅ правила по тегам (макс. 10–12 правил на тег)
-└── components-index.md  # Каталог готовых компонентов DesignSystem / SharedUI / BDUI/Core (1 строка = 1 компонент)
+├── taste-rules.md       # Компактные ❌ / ✅ правила по тегам и applies_to: (макс. 10–12 правил/тег)
+├── components-index.md  # Каталог готовых компонентов DesignSystem / SharedUI / BDUI/Core (1 строка = 1 компонент)
+└── gotchas.md           # Опционально: невыводимые проектные грабли и причины возврата MR (≤ 20 записей)
 ```
 
 > **Гарантия zero-footprint:** ни `$swift-learn`, ни `$swift-craft`, ни `$swift-review`, ни `$swift-profile-init` (без `--in-repo`) **никогда** не создают файлы конфигурации/памяти и не трогают `.gitignore` внутри корпоративного репозитория. Если папки `~/.codex/swift-craft/<project-slug>/` ещё нет, `$swift-review` и `$swift-craft` автоматически работают в 100% zero-config режиме по манифестам и соседним файлам.
 
 ### Как работает замкнутый цикл
 
-1. **Старт на проекте (один раз):**
+1. **Старт на проекте (один раз — по своим коммитам и прошлым MR):**
    ```text
    $swift-learn bootstrap
+   $swift-learn from-mr
    ```
-   Сканирует **только ваши** прошлые Swift-коммиты (`git log --author=...`), находит эталонные файлы и компоненты `DesignSystem`/`BDUI/Core`, показывает черновик памяти и после вашего «ок» сохраняет в `~/.codex/swift-craft/<project-slug>/`.
+   `bootstrap` сканирует **только ваши** прошлые Swift-коммиты (`git log --author=...`), а `from-mr` вытаскивает **принятые повторяющиеся замечания коллег из прошлых MR/PR** (через подключённый GitLab/GitHub/Bitbucket MCP, read-only `glab`/`gh` или вставленные треды) и сохраняет с пометкой `source: MR #...` и `applies_to:` в `~/.codex/swift-craft/<project-slug>/`.
 2. **Написание новой фичи или виджета:**
    ```text
    $swift-craft реализуй BDUI-виджет промо-баннера по тикету IOS-1422

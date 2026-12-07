@@ -14,7 +14,12 @@ edits compared against the Phase 0 `Task Scope Contract` and sibling files.
   opportunistic refactors in files outside the task's call chain. In `diff-only`
   mode, never invent business requirements — flag only provably unrelated churn.
 
-### 2. Speculative Abstractions & Wrapper Sprawl
+### 2. Speculative Abstractions, Model Over-Complication & Wrapper Sprawl
+- **Model & DTO over-complication:** splitting a compact payload or state into
+  5–6 top-level `Response`/DTO structs, nested wrapper types, redundant `enum`
+  state machines, or intermediate domain/UI layers when sibling files or
+  `exemplars.md` / `taste-rules.md` use a single compact model (e.g., 1 root
+  `Response` + `private extension`).
 - **Single-implementation protocols:** `protocol FooServicing` with exactly one
   production conformance, zero test doubles/mocks in the repo, and no module
   boundary or sibling convention requiring it. Grep the repo for conformances
@@ -26,13 +31,18 @@ edits compared against the Phase 0 `Task Scope Contract` and sibling files.
   `enum` cases or `switch` branches for hypothetical future modes, dead config
   options with one constant caller.
 
-### 3. Defensive Noise, Swallowed Errors & Concurrency Hacks
+### 3. Defensive Slop, Speculative Conditions & Concurrency Hacks
+- **Speculative conditions & guard bloat:** stacking extra `if`/`guard` checks,
+  redundant `isEmpty`/nil checks, or defensive fallback branches for states
+  already ruled out by the type system, validated upstream, or absent in sibling
+  files of the same module — inflating complexity far beyond real project code.
+- **Complexity parity breach vs siblings/exemplar:** when a routine widget,
+  screen, or DTO introduces noticeably more branching (`if`/`guard`/`switch`) or
+  model indirection than the closest sibling / Golden Exemplar for equivalent
+  requirements. Quote the sibling/exemplar path alongside the bloated diff.
 - **Error swallowing:** `try?` discarding actionable errors, empty `catch {}`,
   or silent fallback values (`?? ""`, `?? 0`, `?? []`) that mask broken domain
   or backend contracts instead of surfacing or handling the failure.
-- **Impossible / redundant guards:** `guard let` or `if` checks for states
-  already ruled out by the type system or validated at the caller entry point,
-  creating dead fallback branches that cannot be reached.
 - **Concurrency escape hatches:** `@unchecked Sendable` or
   `nonisolated(unsafe)` added on mutable state to silence compiler errors
   without an explicit synchronization primitive (`Mutex`, `OSAllocatedUnfairLock`,

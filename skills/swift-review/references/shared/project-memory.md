@@ -5,7 +5,7 @@ All skills in `swift-super-review` support a **personal, project-scoped local st
 ## 1. Zero-Footprint Guarantee (Non-Negotiable)
 
 - **Default memory directory:** `~/.codex/swift-craft/<project-slug>/`
-- **NEVER** create, modify, stage, commit, or add `.gitignore` entries inside the corporate work repository for local memory files (`profile.md`, `exemplars.md`, `taste-rules.md`, `components-index.md`).
+- **NEVER** create, modify, stage, commit, or add `.gitignore` entries inside the corporate work repository for local memory files (`profile.md`, `exemplars.md`, `taste-rules.md`, `components-index.md`, `gotchas.md`).
 - **Single explicit opt-in exception:** `$swift-profile-init --in-repo` may write a team-shared `.super-review/profile.md` inside the work repo **only** when the user explicitly requests it and confirms the draft.
 - **Zero-config graceful fallback:** If `~/.codex/swift-craft/<project-slug>/` does not exist yet, every review and craft skill still works seamlessly from repository manifests, linters, and 3–5 sibling `.swift` files.
 
@@ -43,14 +43,15 @@ MEMORY_DIR="$HOME/.codex/swift-craft/${SLUG}"
   - Otherwise, create and write to the canonical `~/.codex/swift-craft/<BASE>-<HASH6>/` directory.
   - Record `repo_root_basename` (never leak sensitive tokens) or let the slug hash disambiguate identical repo names across different checkouts.
 
-## 3. Memory Directory Schema (4 Files)
+## 3. Memory Directory Schema (4 Core Files + Optional `gotchas.md`)
 
 ```text
 ~/.codex/swift-craft/<project-slug>/
 ├── profile.md           # iOS target lock, build system, zones (BDUI/SwiftUI/UIKit), shared_ui_roots
 ├── exemplars.md         # Live repo paths to Golden Exemplars + 1–2 line rationale per file
-├── taste-rules.md       # Tagged ❌ / ✅ micro-rules with short Swift snippets (max 10–12 rules/tag)
-└── components-index.md  # 1-line-per-component catalog of DesignSystem / SharedUI / BDUI/Core
+├── taste-rules.md       # Tagged & path-scoped (`applies_to:`) ❌ / ✅ micro-rules (max 10–12 rules/tag)
+├── components-index.md  # 1-line-per-component catalog of DesignSystem / SharedUI / BDUI/Core
+└── gotchas.md           # Optional: concise non-inferable project/MR traps (max ~20 entries)
 ```
 
 ### 3.1 `profile.md` (Target: 35–60 lines)
@@ -77,7 +78,7 @@ Personal and project-calibrated `❌ / ✅` micro-rules distilled by `$swift-lea
   - `[scope]` — diff minimalism, Deletion Test, anti-over-engineering (no single-impl protocols, speculative flags, or drive-by edits)
   - `[naming]` — type/file/method/action naming, `// MARK:` ordering, localization key conventions
   - `[tests]` — `XCTest` / `Swift Testing` organization, fakes/stubs, deterministic async testing
-- **Compact rule format:** `❌` anti-pattern + `✅` preferred pattern + concise 5–10 line Swift snippet (max ~12 lines per rule) + optional Golden Exemplar path.
+- **Compact rule format:** `❌` anti-pattern + `✅` preferred pattern + concise 5–10 line Swift snippet (max ~12 lines per rule) + optional path/suffix trigger **`applies_to:`** (e.g., `applies_to: "**/*Response.swift"` or `"Modules/BDUI/**"`) + optional MR provenance **`source: MR #...`** (for rules mined from real team review comments) + optional Golden Exemplar path.
 - **Strict per-tag budget:** **max 10–12 rules per tag** (hard cap: 12) to prevent prompt/context dilution. When a tag approaches 12 rules, run `$swift-learn compact` to merge overlapping rules, drop obsolete ones, or escalate chronic rules to a live Golden Exemplar or `.swiftlint.yml`.
 
 ### 3.4 `components-index.md`
@@ -85,23 +86,39 @@ Compact 1-line-per-component catalog of reusable building blocks in `shared_ui_r
 - Format: ``- `ComponentName` — `relative/path/ComponentName.swift` — short purpose, variants, key params.``
 - Used by `$swift-craft` before designing new UI and by `$swift-review` (`reuse-and-blast-radius`) to catch reinvented components faster. Always open the cited file in the repo to verify capabilities before recommending or reusing it.
 
-## 4. Tag-Selective Loading Rule (Anti-Context-Dilution)
+### 3.5 `gotchas.md` (Optional — Target: ≤ 20 Entries)
+Ultra-short ledger of **non-inferable project traps** that neither a sibling file nor a linter makes obvious (e.g., BDUI action naming quirks, analytics hooks required for MR approval, Xcode/Tuist target quirks, silent runtime traps):
+- Each entry is 2–3 lines: trigger/area (`applies_to:`) + exact trap + minimal rule + optional `source: MR #...`.
+- Never dump general repository summaries or architectural overviews here.
+
+## 4. Tag-Selective Loading & Path-Scoped (`applies_to:`) Rule (Anti-Context-Dilution)
 
 Skills MUST **never** blindly load the entire `taste-rules.md` or every exemplar into every task:
 
 1. Inspect the touched or requested files and their resolved zones (`bdui`, `native-swiftui`, `uikit-hybrid`, `shared-core`, `tests`).
-2. Select **only the matching canonical tags**:
-   - Always consider `[scope]` and `[reuse]` when UI/feature code is created or reviewed.
-   - Add zone/file tags matching the actual diff or task:
-     - `*Response*.swift`, `*DTO*.swift`, `*Mapper*.swift`, Codable API payloads → `[dto]`
-     - BDUI widget / schema / action / renderer files → `[bdui-widget]`
-     - SwiftUI `*View*.swift` / modifiers → `[swiftui-view]`
-     - `UIViewController` / `Coordinator` / `UIHostingController` / `UIViewRepresentable` → `[uikit-hybrid]`
-     - ViewModels, UseCases, Interactors, Reducers, DI assemblies → `[architecture]`
-     - New types, file splits, `// MARK:` structure, localization → `[naming]`
-     - `*Tests.swift` / `*Test.swift` / `*Spec.swift` → `[tests]`
-3. Load **only** the selected tag sections from `taste-rules.md` and the **1–3 closest Golden Exemplars** from `exemplars.md`.
-4. Record `local_memory_path` and `loaded_taste_tags` in the Phase 0 `Context Packet` so every Reader, Challenger, and final report knows which local rules are active.
+2. Match rules using **both** triggers:
+   - **Path/glob match (`applies_to:`):** load any rule in `taste-rules.md` or `gotchas.md` whose `applies_to:` pattern matches a touched/target file path or suffix (e.g., `**/*Response.swift`, `Modules/BDUI/**`).
+   - **Canonical tag match:** select **only the matching canonical tags**:
+     - Always consider `[scope]` and `[reuse]` when UI/feature code is created or reviewed.
+     - Add zone/file tags matching the actual diff or task:
+       - `*Response*.swift`, `*DTO*.swift`, `*Mapper*.swift`, Codable API payloads → `[dto]`
+       - BDUI widget / schema / action / renderer files → `[bdui-widget]`
+       - SwiftUI `*View*.swift` / modifiers → `[swiftui-view]`
+       - `UIViewController` / `Coordinator` / `UIHostingController` / `UIViewRepresentable` → `[uikit-hybrid]`
+       - ViewModels, UseCases, Interactors, Reducers, DI assemblies → `[architecture]`
+       - New types, file splits, `// MARK:` structure, localization → `[naming]`
+       - `*Tests.swift` / `*Test.swift` / `*Spec.swift` → `[tests]`
+3. Load **only** the selected tag/path-matched rules from `taste-rules.md`, matching entries from `gotchas.md`, and the **1–3 closest Golden Exemplars** from `exemplars.md`.
+4. Record `local_memory_path`, `loaded_taste_tags`, and `matched_exemplars` in the Phase 0 `Context Packet` so every Reader, Challenger, and final report knows which local rules are active.
+
+## 4.5 Anti-Slop Memory Hygiene & ACE Micro-Delta Discipline
+
+Learning must make generated code **simpler, cleaner, and closer to real team MR expectations** — never more bloated or defensive:
+
+- **ETH Zurich Signal Filter (No Obvious / No Bloat):** NEVER store generic repo overviews, obvious Swift facts, or patterns the agent already sees cleanly in a sibling file. Store **only** non-inferable rules, simplifying project conventions, and recurring MR review blockers (`source: MR #...`).
+- **Anti-Slop Rule Filter:** NEVER store rules that encourage speculative `guard`/`if` clutter, defensive fallbacks for impossible states, single-impl protocols, or wrapper sprawl. Prefer **simplifying rules** («1 root Response + private extension», «no extra checks absent in siblings»).
+- **ACE Micro-Delta Rule (Anti-Context-Collapse):** When updating `taste-rules.md` or `gotchas.md`, **NEVER rewrite the whole file from scratch**. Apply surgical incremental additions, merges, or targeted replacements, and verify zero previously confirmed rules were dropped unintentionally.
+- **Inline Compound Hook (Zero-Loss Follow-Up Capture):** During a `$swift-review` or `$swift-craft` conversation, if the user gives an extra correction or team/MR convention remark (e.g., «не добавляй тут проверку, у нас так не пишут», «запомни: в BDUI экшены именуем через ...»), finish answering/fixing AND offer a concise **1-line ACE micro-delta** to save into `~/.codex/swift-craft/<project-slug>/taste-rules.md` (or `gotchas.md`) — saving ONLY on user confirmation (or directly when the user explicitly says «запомни» / «запиши в память»). Work repository files remain strictly governed by the skill's write boundary below.
 
 ## 5. Policy Precedence & Hard Target Lock
 
@@ -119,7 +136,7 @@ When resolving conflicts between sources, apply strict precedence:
 
 | Skill(s) | Work Repo | `~/.codex/swift-craft/<project-slug>/` |
 | :--- | :--- | :--- |
-| `$swift-review`, `$swift-defects`, `$swift-design`, `$swift-perf`, `$swift-tests` | **Read-only** | **Read-only** |
-| `$swift-craft` | **Write app code ONLY after Spec Gate approval** (never writes memory/config files) | **Read-only** |
+| `$swift-review`, `$swift-defects`, `$swift-design`, `$swift-perf`, `$swift-tests` | **Read-only** | **Read-only** during review; optional Inline Compound micro-delta **ONLY after user explicitly confirms saving a follow-up remark** |
+| `$swift-craft` | **Write app code ONLY after Spec Gate approval** (never writes memory/config files) | **Read-only** during generation; optional Inline Compound micro-delta **ONLY after user confirms saving a follow-up remark** |
 | `$swift-learn` | **Read-only** (never writes inside work repo) | **Write ONLY after showing diff & user approval** |
 | `$swift-profile-init` | **Read-only by default** (writes `.super-review/profile.md` ONLY with explicit `--in-repo` + user approval) | **Write `profile.md` by default ONLY after user approval** |

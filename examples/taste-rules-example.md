@@ -12,6 +12,7 @@
 ## `[dto]`
 
 ### 1. Один корневой `Response` + `private extension` для вложенных подмоделей
+- **applies_to:** `**/*Response.swift`, `**/*DTO.swift` · **source:** `MR #412`
 Не плодить 5–6 верхнеуровневых структур `*Response` на один эндпоинт: держите один корневой `Response` с `private` вложенными декодируемыми полями, подмодели складывайте в `private extension` внутри того же файла и отдавайте наружу готовый domain/UI-маппинг (если подмодели нужны соседнему `Mapper.swift` в том же модуле — вкладывайте их в `extension RootResponse`, не засоряя глобальное пространство имён).
 
 ```swift
@@ -170,14 +171,22 @@ DSButton(title: state.ctaTitle, style: .primaryCompact, action: onTap)
 
 ## `[scope]`
 
-### 1. Никаких протоколов ради одной реализации и «улучшений заодно» вне задачи
+### 1. Никаких протоколов ради одной реализации, лишних `guard`-веток и «улучшений заодно» вне задачи
+- **applies_to:** `Modules/**/*.swift`, `Features/**/*.swift` · **source:** `MR #435`
 ```swift
-// ❌ Лишний протокол ради одного маппера без тестов/альтернативных реализаций
-protocol PromoBannerMapperProtocol { func map(_ dto: PromoBannerResponse) -> PromoBannerModel }
-final class PromoBannerMapper: PromoBannerMapperProtocol { /* ... */ }
+// ❌ Лишний протокол ради одного маппера и спекулятивный guard на уже гарантированный вход
+protocol PromoBannerMapperProtocol { func map(_ dto: PromoBannerResponse) -> PromoBannerModel? }
+final class PromoBannerMapper: PromoBannerMapperProtocol {
+    func map(_ dto: PromoBannerResponse) -> PromoBannerModel? {
+        guard !dto.id.isEmpty else { return nil } // лишняя ветка, не принятая в соседних мапперах
+        return PromoBannerModel(id: dto.id, title: dto.title)
+    }
+}
 
-// ✅ Прямой value-type маппер; протокол появляется только при реальной точке подмены
+// ✅ Прямой value-type маппер на уровне простоты соседних файлов; протокол — только при реальной точке подмены
 struct PromoBannerMapper {
-    func map(_ dto: PromoBannerResponse) -> PromoBannerModel { /* ... */ }
+    func map(_ dto: PromoBannerResponse) -> PromoBannerModel {
+        PromoBannerModel(id: dto.id, title: dto.title)
+    }
 }
 ```

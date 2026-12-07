@@ -29,10 +29,12 @@ Execute [Phase 0](shared/phase0-profile.md) read-only before launching readers:
      zero-footprint [local project memory](shared/project-memory.md) resolution
      (`local_memory_path`, `loaded_taste_tags`, `matched_exemplars`).
      - If `~/.codex/swift-craft/<project-slug>/` exists, load `profile.md`,
-       `components-index.md`, **only** the `taste-rules.md` tag sections matching
-       the touched files, and the 1–3 matching Golden Exemplars from
-       `exemplars.md`. If absent, record `local_memory_path: none (zero-config)`
-       and proceed cleanly with zero setup required.
+       `components-index.md`, **only** the `taste-rules.md` tag or `applies_to:`
+       path matches for the touched files (prioritizing `source: MR #...`
+       rules), matching entries from `gotchas.md`, and the 1–3 matching Golden
+       Exemplars from `exemplars.md`. If absent, record
+       `local_memory_path: none (zero-config)` and proceed cleanly with zero
+       setup required.
    - **`Task Scope Contract`**: read-only fetch of ticket via user's connected
      MCP server and/or local FFD doc → *in scope* vs *explicitly out of scope*.
      If neither is provided, mark `mode: diff-only`.
@@ -147,5 +149,16 @@ Never pass suspected bugs, other readers' outputs, or severity hints.
    scoped files changed mid-review, note those files explicitly in the report.
 4. **Deliver report:** Format the final output strictly per
    [output-contract.md](shared/output-contract.md) in **Russian** (unless the
-   user requested another language). If zero findings survived, report cleanly
-   what was inspected without claiming the code is provably bug-free.
+   user requested another language). Mark findings backed by `source: MR #...`
+   rules from `taste-rules.md` or `gotchas.md` clearly as high-priority MR
+   blockers. If zero findings survived, report cleanly what was inspected
+   without claiming the code is provably bug-free.
+5. **Follow-Up Inline Compound Hook (Zero-Loss Remarks):** If after the report
+   the user replies with extra review remarks or project conventions (e.g.,
+   «а ещё у нас тут не ставят такой guard», «в этом модуле так не делают»),
+   incorporate their remark AND propose a concise **1-line ACE micro-delta**
+   (`❌ / ✅` + tag + `applies_to:`, passing the ETH Zurich & Anti-Slop filter
+   in [project-memory.md](shared/project-memory.md)) to save into
+   `~/.codex/swift-craft/<project-slug>/taste-rules.md` (or `gotchas.md`).
+   Write ONLY outside the work repo and ONLY on explicit confirmation (or
+   immediately when the user says «запомни» / «запиши в память»).

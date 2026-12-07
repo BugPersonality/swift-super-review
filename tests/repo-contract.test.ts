@@ -311,7 +311,7 @@ test("$swift-craft enforces Golden Exemplar read-before-write, 10-15 line Spec G
   assert.match(selfCheck, /Deletion Test/i);
 });
 
-test("$swift-learn enforces 4 modes, author-only bootstrap, 10-12 rule budget, and ~/.codex/swift-craft/-only writes", async () => {
+test("$swift-learn enforces 5 modes, author-only bootstrap, 10-12 rule budget, and ~/.codex/swift-craft/-only writes", async () => {
   const learnDir = join(ROOT, "skills", "swift-learn");
   for (const rel of [
     "SKILL.md",
@@ -329,7 +329,7 @@ test("$swift-learn enforces 4 modes, author-only bootstrap, 10-12 rule budget, a
   assert.match(skillMd, /~\/\.codex\/swift-craft\/<project-slug>\//);
   assert.match(skillMd, /НИКОГДА не создавайте, не редактируйте и не удаляйте файлы внутри рабочего репозитория/i);
   assert.match(skillMd, /ТОЛЬКО после подтверждения|Только после подтверждения/i);
-  for (const mode of ["`from-diff`", "`bootstrap`", "`note`", "`compact`"]) {
+  for (const mode of ["`from-diff`", "`from-mr`", "`bootstrap`", "`note`", "`compact`"]) {
     assert.ok(skillMd.includes(mode), `swift-learn/SKILL.md missing mode ${mode}`);
   }
 
@@ -338,14 +338,49 @@ test("$swift-learn enforces 4 modes, author-only bootstrap, 10-12 rule budget, a
   assert.match(workflow, /Режим 2: `from-diff`/);
   assert.match(workflow, /Режим 3: `note`/);
   assert.match(workflow, /Режим 4: `compact`/);
+  assert.match(workflow, /Режим 5: `from-mr`/);
   assert.match(workflow, /10–12 правил на тег/);
+  assert.match(workflow, /ACE Micro-Delta/i);
   assert.match(workflow, /~\/\.codex\/swift-craft\/<project-slug>\//);
 
   assert.match(rubric, /10–12 правил/);
+  assert.match(rubric, /ETH Zurich/i);
+  assert.match(rubric, /applies_to:/);
+  assert.match(rubric, /ACE Micro-Delta/i);
   assert.ok(rubric.includes("❌") && rubric.includes("✅"), "distillation-rubric.md must specify ❌ / ✅ format");
   for (const tag of CANONICAL_TASTE_TAGS) {
     assert.ok(rubric.includes(tag), `distillation-rubric.md missing canonical tag ${tag}`);
   }
+});
+
+test("v1.2.0 MR-survival, anti-slop complexity parity, auto-verify harness, and inline compound hooks are enforced", async () => {
+  const memory = await readFile(join(ROOT, "shared", "project-memory.md"), "utf8");
+  assert.match(memory, /gotchas\.md/);
+  assert.match(memory, /applies_to:/);
+  assert.match(memory, /ETH Zurich/i);
+  assert.match(memory, /ACE Micro-Delta/i);
+  assert.match(memory, /Inline Compound Hook/i);
+
+  const phase0 = await readFile(join(ROOT, "shared", "phase0-profile.md"), "utf8");
+  assert.match(phase0, /auto_verify_tools/);
+  assert.match(phase0, /applies_to:/);
+
+  const craftWorkflow = await readFile(join(ROOT, "skills", "swift-craft", "references", "workflow.md"), "utf8");
+  assert.match(craftWorkflow, /Automatic Local Verify Harness/i);
+  assert.match(craftWorkflow, /Complexity-Parity/i);
+  assert.match(craftWorkflow, /Inline Compound Hook/i);
+
+  const reviewWorkflow = await readFile(join(ROOT, "skills", "swift-review", "references", "workflow.md"), "utf8");
+  assert.match(reviewWorkflow, /Inline Compound Hook/i);
+  assert.match(reviewWorkflow, /source: MR #/);
+
+  const slopLens = await readFile(
+    join(ROOT, "skills", "swift-review", "references", "lenses", "ai-slop-and-scope.md"),
+    "utf8",
+  );
+  assert.match(slopLens, /Model & DTO over-complication/i);
+  assert.match(slopLens, /Speculative conditions & guard bloat/i);
+  assert.match(slopLens, /Complexity parity breach/i);
 });
 
 test("$swift-profile-init defaults to ~/.codex/swift-craft/ with zero footprint in work repo", async () => {

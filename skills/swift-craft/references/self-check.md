@@ -56,13 +56,20 @@ References:
   in `View.init`, stable `ForEach` IDs (no `UUID()` in `body`), proper `[weak self]` where
   escaping closures / Combine sinks can retain `self`, and safe BDUI fallback decoding.
 
-## 5. Deletion Test & Diff Discipline (Zero AI Slop)
+## 5. Deletion Test, Complexity Parity & Auto-Verify (Zero AI Slop)
+- [ ] **Complexity parity with Golden Exemplar / siblings:** branch count (`if`/`guard`/`switch`),
+  struct/enum/protocol count, and LOC match the simplicity of the opened exemplar/sibling for
+  comparable work — zero extra defensive checks, redundant `guard`s, or over-complicated models
+  absent in project code.
 - [ ] **Zero 1-impl protocols:** no `protocol FooServicing` with one conformance and zero test
   doubles (unless required by the opened exemplar / module boundary).
 - [ ] **Zero wrapper sprawl & speculative code:** no pass-through `Manager`/`Helper`/`Factory`/
   `Adapter` layers, unused generics, speculative feature flags/analytics, swallowed errors
   (`try?` / empty `catch {}` hiding failures), dead code, narration comments, or unrequested
   `// TODO` placeholders.
+- [ ] **Automatic local verify passed:** if `auto_verify_tools` (`swiftlint`, `swiftformat`,
+  `swift-format`) matched repo configs in Step 0, file-scoped lint ran on changed `.swift` files
+  and all reported violations are fixed.
 - [ ] **Zero drive-by edits:** `git diff` contains ONLY lines required by the approved Spec Gate,
   respects `.swiftlint.yml` / `.swiftformat`, and creates zero config/memory files in the work
   repo.

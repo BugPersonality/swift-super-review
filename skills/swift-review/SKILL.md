@@ -3,7 +3,7 @@ name: swift-review
 description: "Codex-first unified read-only review of Swift, SwiftUI, UIKit, and BDUI PRs or local diffs: catches AI over-engineering, reinvented components, shared blast radius, View hygiene drift, and target-locked runtime defects."
 disable-model-invocation: true
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Swift Review
@@ -20,10 +20,14 @@ Every finding requires **proof-by-trace** (quoted code lines, exact existing
 component path, caller grep, matching `taste-rules.md` / `exemplars.md` rule, or
 sibling module reference) and must survive an independent blind 5-line challenge.
 
-This review is strictly **read-only**. It does not edit source code, local memory,
-run builds or tests, push branches, or post external comments. If no local memory
-exists under `~/.codex/swift-craft/<project-slug>/`, `$swift-review` runs 100%
-zero-config from repository manifests and sibling files.
+This review is strictly **read-only** in the work repository. It does not edit
+source code, run builds or tests, push branches, or post external comments. If
+no local memory exists under `~/.codex/swift-craft/<project-slug>/`,
+`$swift-review` runs 100% zero-config from repository manifests and sibling
+files. **Inline Compound Hook:** if the user gives additional style or MR
+remarks *after* the report in the same chat, offer a 1-line ACE micro-delta to
+save into `~/.codex/swift-craft/<project-slug>/` (write ONLY there and ONLY on
+user confirmation).
 
 ## Inputs
 

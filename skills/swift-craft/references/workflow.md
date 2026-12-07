@@ -24,8 +24,10 @@ References:
    - **Swift toolchain & concurrency flags:** record `swift_language_mode`,
      `SWIFT_STRICT_CONCURRENCY`, and the 3-state values (`explicit_on` | `explicit_off` |
      `unset_inherited`) of `SWIFT_APPROACHABLE_CONCURRENCY` and `SWIFT_DEFAULT_ACTOR_ISOLATION`.
-   - **Linter/formatter configs:** detect `.swiftlint.yml`, `.swiftformat`, `.swift-format`,
-     `.editorconfig` so generated code conforms cleanly on the first write.
+   - **Linter/formatter configs & `auto_verify_tools`:** detect `.swiftlint.yml`, `.swiftformat`,
+     `.swift-format`, `.editorconfig` and record which matching local CLI tools (`swiftlint`,
+     `swiftformat`, `swift-format`) are installed so Step 4 can automatically verify changed files
+     with zero manual setup.
    - **`shared_ui_roots`:** locate `DesignSystem`, `CoreUI`, `SharedUI`, `UIComponents`,
      `BDUI/Core`, `Extensions`, or equivalent shared directories.
    - **`Task Scope Contract`:** build `goal`, `in_scope`, and `out_of_scope` from the user prompt,
@@ -37,8 +39,9 @@ References:
      - `profile.md` — reuse cached target/zone map and `shared_ui_roots` (verify `ios_min` against
        manifests if target module is unlisted).
      - `exemplars.md` — note candidate Golden Exemplars for Step 1.
-     - `taste-rules.md` — inspect **only the tag index/headers** here; do not dump unrelated tags
-       into context.
+     - `taste-rules.md` — inspect **only the tag index/headers and `applies_to:` globs** here; do
+       not dump unrelated tags into context.
+     - `gotchas.md` (optional) — load only entries matching touched zones/paths.
      - `components-index.md` — catalog of ready shared components and helpers.
    - If `~/.codex/swift-craft/<project-slug>/` does not exist, run cleanly in zero-config mode
      using repo docs (`AGENTS.md`, `ARCHITECTURE.md`, optional `.super-review/profile.md`) and
@@ -63,8 +66,10 @@ Complete all three reads **before** designing any types, files, or signatures:
      (e.g., `1 root Response + private extension` nested submodels), View vs ViewModel/Mapper/
      Reducer split, state ownership (`@StateObject`/`@ObservedObject` vs `@Observable` strictly
      within `ios_min`), DI, localization, and naming.
-3. **Load tag-selective `taste-rules.md`:** read **only** the sections matching the task's
-   selected tags (plus `[reuse]` and `[scope]` if present). Ignore unrelated tags.
+3. **Load tag-selective & path-scoped (`applies_to:`) `taste-rules.md` + `gotchas.md`:** read
+   **only** the sections matching the task's selected tags OR target file paths/suffixes (plus
+   `[reuse]` and `[scope]` if present), prioritizing any rules marked `source: MR #...`. Ignore
+   unrelated tags.
 4. **Reuse-first grep (MANDATORY before designing):**
    - Check `components-index.md` (if present) **and** grep `shared_ui_roots` (`DesignSystem`,
      `SharedUI`, `CoreUI`, `BDUI/Core`, `Extensions`, etc.) for every UI element, token, modifier,
@@ -124,51 +129,80 @@ Implement strictly inside the approved Spec Gate:
      add noisy redundant `@MainActor` when default isolation is `explicit_on(MainActor)`; offload
      heavy CPU/IO work appropriately).
    - Never emit Swift Testing Exit Tests (`#expect(processExitsWith:)`) in iOS test targets.
-4. **Keep the diff clean and minimal:**
+4. **Keep the diff clean, minimal, and at parity with project simplicity (Zero AI Slop):**
+   - **No speculative checks or branch bloat:** do NOT add defensive `if`/`guard`/fallback branches
+     for states ruled out by types, FFD, or absent in sibling files of the same module.
+   - **Model complexity parity:** keep struct/enum/protocol/mapper counts as compact as the opened
+     Golden Exemplar and sibling files (e.g., `1 root Response + private extension` rather than
+     splitting into 6 top-level types or adding unnecessary wrappers/builders).
    - Pure `View`: no business/pricing/eligibility/routing math, no inline formatting/parsing, no
      mirrored/derived `@State` synced via `.onAppear`/`.onChange`.
    - Zero single-implementation protocols without a real test double or sibling module contract.
    - Zero drive-by edits: do not reformat, reorder, or rewrite unrelated lines or untouched files.
    - Respect active `.swiftlint.yml` / `.swiftformat` rules.
-   - Never write to `~/.codex/swift-craft/` or create `.super-review/` files inside the work repo.
+   - Never write to `~/.codex/swift-craft/` during implementation (memory updates happen only via
+     explicit user confirmation in Step 5 / `$swift-learn`), and never create `.super-review/` files
+     inside the work repo.
 
 ---
 
-## Step 4 — Mandatory Pre-Delivery Self-Check
+## Step 4 — Mandatory Pre-Delivery Self-Check, Auto-Verify & Complexity Parity
 
 Before delivering the result to the user:
 
-1. **Inspect your real diff (`git diff` + new files)** line-by-line against every gate in
+1. **Automatic Local Verify Harness (Loud Hooks — Zero Manual Config):**
+   - Using `auto_verify_tools` detected automatically in Step 0, run **fast, file-scoped checks on
+     changed `.swift` files ONLY** whenever both the repo config and local binary exist:
+     - `.swiftlint.yml` + `swiftlint` → `swiftlint lint -- <changed_swift_files>`
+     - `.swiftformat` + `swiftformat` → `swiftformat --lint <changed_swift_files>`
+     - `.swift-format` + `swift-format` → `swift-format lint <changed_swift_files>`
+   - Fix every real lint/format error immediately before handoff. Never run slow full Xcode/Tuist
+     builds or full-repo test suites unless the user explicitly asked.
+2. **Exemplar Complexity-Parity & Deletion Pass:**
+   - Compare your generated diff against the opened Golden Exemplar / closest sibling in three
+     dimensions: **branch count (`if`/`guard`/`switch`)**, **type/model count**, and **LOC**.
+   - If your code has noticeably more branches, defensive guards, or model layers than an equivalent
+     exemplar/sibling without an explicit FFD requirement, strip every non-essential check,
+     wrapper, intermediate variable, and extra type until complexity matches real project code.
+3. **Inspect your real diff (`git diff` + new files)** line-by-line against every gate in
    [self-check.md](self-check.md).
-2. **Optional fresh read-only critic (recommended for `> ~150` changed LOC or multi-file /
+4. **Optional fresh read-only critic (recommended for `> ~150` changed LOC or multi-file /
    shared-touching edits):**
    - Following [the Codex harness](shared/codex-harness.md), spawn **1 fresh read-only Codex
      child** (inheriting the active session model and reasoning effort — **never hardcode a model
      or override effort**, omit `agent_type`).
    - Supply only: the exact diff and touched file paths, Phase 0 `Context Packet`, opened Golden
-     Exemplar path(s), loaded `taste-rules.md` rules, [version gates](shared/version-gates.md),
-     and [self-check.md](self-check.md).
+     Exemplar path(s), loaded `taste-rules.md` / `gotchas.md` rules,
+     [version gates](shared/version-gates.md), and [self-check.md](self-check.md).
    - Require concrete `file:line` proof for any violation across `ios_min` Target Lock,
-     `taste-rules.md`, exemplar drift, AI slop / Deletion Test, reinvented components / shared
-     blast radius, and View hygiene.
+     `taste-rules.md` (especially `source: MR #...`), exemplar drift / complexity bloat, AI slop /
+     Deletion Test, reinvented components / shared blast radius, and View hygiene.
    - If subagents are unavailable, run [self-check.md](self-check.md) thoroughly yourself and do
      not claim an independent critique.
-3. **Fix all verified catches** directly in code before handoff and re-verify `git diff` stays
-   strictly within the approved Spec Gate.
+5. **Fix all verified catches** directly in code before handoff and re-verify `git diff` stays
+   strictly within the approved Spec Gate (re-run changed-file linter if touched).
 
 ---
 
-## Step 5 — Handoff & Learning Prompt
+## Step 5 — Handoff & Inline Compound Hook
 
 Respond in concise **Russian** with:
 
 1. **Изменённые и созданные файлы:** exact relative paths + 1-line summary each (plus explicit
    confirmation that protected shared files were not modified).
 2. **Переиспользованные компоненты:** exact repo paths + symbols reused.
-3. **Контекст и Self-Check:** locked `ios_min`, opened Golden Exemplar(s), applied
-   `taste-rules.md` tags, and Self-Check status (mention any issues caught and fixed before
-   handoff, and whether an isolated critic child ran).
-4. **Обучение под ваш вкус (always include at the end):** remind the user concisely that if they
-   tweak anything manually to better match their personal style before committing, they can run
-   **`$swift-learn`** (before `git commit`) to save those patterns into
-   `~/.codex/swift-craft/<project-slug>/` without touching the work repo.
+3. **Контекст, Auto-Verify и Self-Check:** locked `ios_min`, opened Golden Exemplar(s), applied
+   `taste-rules.md` tags/paths, automatic linter results (or `локальные линтеры не найдены`), and
+   Self-Check / Complexity-Parity status (mention any issues caught and stripped before handoff).
+4. **Обучение под ваш вкус (Zero-Loss Inline Compound Hook):**
+   - Remind the user concisely that if they tweak code manually before committing, they can run
+     **`$swift-learn`** to save those patterns into `~/.codex/swift-craft/<project-slug>/`.
+   - **Follow-up capture in the same chat:** if the user replies with a style/architecture/MR
+     correction (e.g., «не ставь лишний guard», «вынеси подмодели в private extension», «в BDUI
+     экшены называем иначе»), apply the fix in code **AND** at the end of your reply propose a
+     1-line **ACE micro-delta** (`❌ / ✅` + tag + `applies_to:`) filtered by the ETH Zurich &
+     Anti-Slop rules in [project memory](shared/project-memory.md):
+     *«Сохранить это правило в `~/.codex/swift-craft/<project-slug>/taste-rules.md`? (да/нет)»*
+     Write to `~/.codex/swift-craft/<project-slug>/` **only after confirmation** (or immediately
+     when the user explicitly writes «запомни» / «запиши в память»). Never touch config files in
+     the work repo.

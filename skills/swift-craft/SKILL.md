@@ -3,7 +3,7 @@ name: swift-craft
 description: "Spec-gated, exemplar-driven Swift, SwiftUI, BDUI, and UIKit implementation skill that writes scoped code in your project's and personal learned style without AI inventions, reinvented components, or target-version drift."
 disable-model-invocation: true
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Swift Craft
@@ -56,11 +56,5 @@ Execute the 5-step pipeline in [the workflow](references/workflow.md):
    [spec-gate-template.md](references/spec-gate-template.md), **stop**, and wait for user approval.
 4. **Step 3 — Scoped Implementation:** Write code strictly within the approved Spec Gate, matching
    the opened exemplar, active `taste-rules.md`, and [version gates](references/shared/version-gates.md).
-5. **Step 4 — Mandatory Pre-Delivery Self-Check:** Audit the diff against
-   [self-check.md](references/self-check.md) (and for larger features `> ~150` changed LOC,
-   optionally run 1 fresh read-only Codex critic child via
-   [the Codex harness](references/shared/codex-harness.md), inheriting the active session model
-   and effort). Fix every verified issue before delivery.
-6. **Step 5 — Handoff & Learning Prompt:** Report a concise Russian summary of created/changed
-   files and reused components, and remind the user they can run `$swift-learn` before committing
-   to memorize any manual style tweaks.
+5. **Step 4 — Mandatory Auto-Verify, Complexity Parity & Self-Check:** Automatically run detected fast file-scoped linters/formatters (`auto_verify_tools` from Phase 0 — e.g., `swiftlint` / `swiftformat` on changed files only, zero manual setup), run an Exemplar Complexity-Parity & Deletion Pass (strip speculative `guard`/`if` checks and over-complicated models), and audit against [self-check.md](references/self-check.md) (plus optional fresh read-only Codex critic for `> ~150` changed LOC). Fix every verified issue before delivery.
+6. **Step 5 — Handoff & Inline Compound Hook:** Report a concise Russian summary of created/changed files, reused components, and auto-verify results. If the user responds with follow-up style or MR corrections, apply the fix AND propose a 1-line ACE micro-delta to save into `~/.codex/swift-craft/<project-slug>/` per [project memory](references/shared/project-memory.md) (only on user approval; never edit config/memory files in the work repo).

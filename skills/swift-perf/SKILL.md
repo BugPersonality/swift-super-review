@@ -3,7 +3,7 @@ name: swift-perf
 description: "Глубокий read-only аудит производительности SwiftUI и iOS: каскады перерисовок body, память списков и декодинг изображений, блокировка @MainActor, SwiftData/CoreData/GRDB и BDUI JSON-декодинг с фильтром Амдала, Target Lock и слепым Challenger."
 disable-model-invocation: true
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Swift Performance Review (`$swift-perf`)
