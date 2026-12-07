@@ -13,8 +13,10 @@ const execFileAsync = promisify(execFile);
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 const EXPECTED_SKILLS = [
+  "swift-craft",
   "swift-defects",
   "swift-design",
+  "swift-learn",
   "swift-perf",
   "swift-profile-init",
   "swift-review",
@@ -27,8 +29,23 @@ const EXPECTED_SHARED_FILES = [
   "finding-template.md",
   "output-contract.md",
   "phase0-profile.md",
+  "project-memory.md",
   "version-gates.md",
 ];
+
+const CANONICAL_TASTE_TAGS = [
+  "[dto]",
+  "[bdui-widget]",
+  "[swiftui-view]",
+  "[uikit-hybrid]",
+  "[architecture]",
+  "[reuse]",
+  "[scope]",
+  "[naming]",
+  "[tests]",
+];
+
+const PERSONAL_HOME_PATH_RE = /(?:^|[\s(`"'])\/Users\/[A-Za-z0-9._-]+\//;
 
 async function exists(target: string): Promise<boolean> {
   try {
@@ -47,7 +64,9 @@ function parseFrontmatter(markdown: string): Record<string, unknown> {
 }
 
 test("real repo passes buildPlugin and validatePlugin with 0 errors and clean shared/ sync", async () => {
+  const pkg = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8")) as { version: string };
   const buildResult = await buildPlugin(ROOT);
+  assert.equal(buildResult.version, pkg.version);
   assert.deepEqual(buildResult.skillsUpdated, EXPECTED_SKILLS);
   assert.deepEqual(buildResult.sharedFiles, EXPECTED_SHARED_FILES);
 
@@ -56,7 +75,7 @@ test("real repo passes buildPlugin and validatePlugin with 0 errors and clean sh
   assert.deepEqual(validateResult.skillsChecked, EXPECTED_SKILLS);
   assert.equal(validateResult.sharedFilesCount, EXPECTED_SHARED_FILES.length);
 
-  // Verify byte-for-byte identical sync in all 6 skills and zero stale files
+  // Verify byte-for-byte identical sync in all 8 skills and zero stale files
   for (const skill of EXPECTED_SKILLS) {
     const skillSharedDir = join(ROOT, "skills", skill, "references", "shared");
     const entries = (await readdir(skillSharedDir, { withFileTypes: true }))
@@ -74,15 +93,20 @@ test("real repo passes buildPlugin and validatePlugin with 0 errors and clean sh
 });
 
 test("CLI entrypoints scripts/build.ts and scripts/validate.ts exit 0 on real repo", async () => {
+  const pkg = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8")) as { version: string };
+
   const buildRun = await execFileAsync(process.execPath, [join(ROOT, "scripts", "build.ts")], {
     cwd: ROOT,
   });
-  assert.match(buildRun.stdout, /synced 6 shared file\(s\) into 6 skill\(s\)/);
+  assert.match(
+    buildRun.stdout,
+    new RegExp(`Built swift-super-review ${pkg.version.replace(/\./g, "\\.")}: synced 7 shared file\\(s\\) into 8 skill\\(s\\)`),
+  );
 
   const validateRun = await execFileAsync(process.execPath, [join(ROOT, "scripts", "validate.ts")], {
     cwd: ROOT,
   });
-  assert.match(validateRun.stdout, /Validated 6 skill\(s\).*: 0 errors\./);
+  assert.match(validateRun.stdout, /Validated 8 skill\(s\).*and 7 shared module\(s\): 0 errors\./);
 });
 
 test("Codex plugin and marketplace manifests are valid JSON and match package.json", async () => {
@@ -138,7 +162,7 @@ test("Codex plugin and marketplace manifests are valid JSON and match package.js
   assert.equal(marketplace.plugins[0].source?.path, "./");
 });
 
-test("all 6 skills satisfy invocation safety, frontmatter, and openai.yaml contracts", async () => {
+test("all 8 skills satisfy invocation safety, frontmatter, and openai.yaml contracts", async () => {
   const pkg = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8")) as { version: string };
 
   for (const skill of EXPECTED_SKILLS) {
@@ -214,21 +238,173 @@ test("shared instruction contracts enforce session model inheritance, Russian de
   }
 });
 
-test("README installation docs match manifests, skills, and local links", async () => {
+test("out-of-repo local memory contract enforces ~/.codex/swift-craft/ zero-footprint 4-file schema", async () => {
+  const memory = await readFile(join(ROOT, "shared", "project-memory.md"), "utf8");
+  assert.match(memory, /~\/\.codex\/swift-craft\/<project-slug>\//);
+  assert.match(memory, /Zero-Footprint Guarantee/i);
+  assert.match(memory, /NEVER.*create, modify, stage, commit, or add `\.gitignore`/i);
+  assert.match(memory, /<BASE>-<HASH6>/);
+  assert.match(memory, /SHA-256/i);
+
+  for (const memoryFile of ["profile.md", "exemplars.md", "taste-rules.md", "components-index.md"]) {
+    assert.ok(memory.includes(memoryFile), `shared/project-memory.md missing ${memoryFile}`);
+  }
+  for (const tag of CANONICAL_TASTE_TAGS) {
+    assert.ok(memory.includes(tag), `shared/project-memory.md missing canonical tag ${tag}`);
+  }
+  assert.match(memory, /10–12 rules per tag/i);
+  assert.match(memory, /Tag-Selective Loading/i);
+  assert.match(memory, /Level 1.*Hard Target Lock/i);
+  assert.match(memory, /Never overridden/i);
+
+  const phase0 = await readFile(join(ROOT, "shared", "phase0-profile.md"), "utf8");
+  assert.match(phase0, /~\/\.codex\/swift-craft\/<project-slug>\//);
+  assert.match(phase0, /local_memory_path/);
+  assert.match(phase0, /loaded_taste_tags/);
+  assert.match(phase0, /matched_exemplars/);
+
+  const challenger = await readFile(join(ROOT, "shared", "challenger-core.md"), "utf8");
+  assert.match(challenger, /~\/\.codex\/swift-craft\/<project-slug>\/taste-rules\.md/);
+  assert.match(challenger, /Level 1.*Hard Target Lock/i);
+  assert.match(challenger, /Level 2.*Authoritative Project & Personal Policy/i);
+});
+
+test("$swift-craft enforces Golden Exemplar read-before-write, 10-15 line Spec Gate hard stop, self-check, and ios_min Target Lock", async () => {
+  const craftDir = join(ROOT, "skills", "swift-craft");
+  for (const rel of [
+    "SKILL.md",
+    "references/workflow.md",
+    "references/spec-gate-template.md",
+    "references/self-check.md",
+  ]) {
+    assert.equal(await exists(join(craftDir, rel)), true, `Missing skills/swift-craft/${rel}`);
+  }
+
+  const skillMd = await readFile(join(craftDir, "SKILL.md"), "utf8");
+  const workflow = await readFile(join(craftDir, "references", "workflow.md"), "utf8");
+  const specGate = await readFile(join(craftDir, "references", "spec-gate-template.md"), "utf8");
+  const selfCheck = await readFile(join(craftDir, "references", "self-check.md"), "utf8");
+
+  assert.match(skillMd, /~\/\.codex\/swift-craft\/<project-slug>\//);
+  assert.match(skillMd, /Spec-Gate Lock/i);
+  assert.match(skillMd, /Hard iOS Target Lock/i);
+  assert.match(skillMd, /ios_min/);
+
+  assert.match(workflow, /Read-Before-Write/i);
+  assert.match(workflow, /Open Golden Exemplar/i);
+  assert.match(workflow, /2–3 closest\s+recent sibling/i);
+  assert.match(workflow, /Anti-Invention Spec Gate \(10–15 Lines Before Any Edit\)/i);
+  assert.match(workflow, /STOP here and ask the user for approval/i);
+  assert.match(workflow, /Mandatory Pre-Delivery Self-Check/i);
+  assert.match(workflow, /Hard iOS Target Lock/i);
+  assert.match(workflow, /\$swift-learn/);
+
+  assert.match(specGate, /10–15/);
+  assert.match(specGate, /Hard stop/i);
+  assert.match(specGate, /НЕ трогаем/);
+  assert.match(specGate, /НЕ выдумываем/);
+
+  assert.match(selfCheck, /Zero APIs above `ios_min`/i);
+  assert.match(selfCheck, /taste-rules\.md/i);
+  assert.match(selfCheck, /Golden Exemplar/i);
+  assert.match(selfCheck, /Zero reinvented components/i);
+  assert.match(selfCheck, /Deletion Test/i);
+});
+
+test("$swift-learn enforces 4 modes, author-only bootstrap, 10-12 rule budget, and ~/.codex/swift-craft/-only writes", async () => {
+  const learnDir = join(ROOT, "skills", "swift-learn");
+  for (const rel of [
+    "SKILL.md",
+    "references/workflow.md",
+    "references/distillation-rubric.md",
+    "assets/memory-templates.md",
+  ]) {
+    assert.equal(await exists(join(learnDir, rel)), true, `Missing skills/swift-learn/${rel}`);
+  }
+
+  const skillMd = await readFile(join(learnDir, "SKILL.md"), "utf8");
+  const workflow = await readFile(join(learnDir, "references", "workflow.md"), "utf8");
+  const rubric = await readFile(join(learnDir, "references", "distillation-rubric.md"), "utf8");
+
+  assert.match(skillMd, /~\/\.codex\/swift-craft\/<project-slug>\//);
+  assert.match(skillMd, /НИКОГДА не создавайте, не редактируйте и не удаляйте файлы внутри рабочего репозитория/i);
+  assert.match(skillMd, /ТОЛЬКО после подтверждения|Только после подтверждения/i);
+  for (const mode of ["`from-diff`", "`bootstrap`", "`note`", "`compact`"]) {
+    assert.ok(skillMd.includes(mode), `swift-learn/SKILL.md missing mode ${mode}`);
+  }
+
+  assert.match(workflow, /git log --author=/);
+  assert.match(workflow, /Режим 1: `bootstrap`/);
+  assert.match(workflow, /Режим 2: `from-diff`/);
+  assert.match(workflow, /Режим 3: `note`/);
+  assert.match(workflow, /Режим 4: `compact`/);
+  assert.match(workflow, /10–12 правил на тег/);
+  assert.match(workflow, /~\/\.codex\/swift-craft\/<project-slug>\//);
+
+  assert.match(rubric, /10–12 правил/);
+  assert.ok(rubric.includes("❌") && rubric.includes("✅"), "distillation-rubric.md must specify ❌ / ✅ format");
+  for (const tag of CANONICAL_TASTE_TAGS) {
+    assert.ok(rubric.includes(tag), `distillation-rubric.md missing canonical tag ${tag}`);
+  }
+});
+
+test("$swift-profile-init defaults to ~/.codex/swift-craft/ with zero footprint in work repo", async () => {
+  const initDir = join(ROOT, "skills", "swift-profile-init");
+  const skillMd = await readFile(join(initDir, "SKILL.md"), "utf8");
+  const workflow = await readFile(join(initDir, "references", "workflow.md"), "utf8");
+
+  assert.match(skillMd, /~\/\.codex\/swift-craft\/<project-slug>\/profile\.md/);
+  assert.match(skillMd, /zero-footprint/i);
+  assert.match(skillMd, /--in-repo/);
+  assert.match(skillMd, /\.super-review\/profile\.md/);
+  assert.match(skillMd, /ТОЛЬКО после показа полного черновика|Только после подтверждения/i);
+
+  assert.match(workflow, /~\/\.codex\/swift-craft\/<project-slug>\/profile\.md/);
+  assert.match(workflow, /--in-repo/);
+  assert.match(workflow, /ноль.*файлов и правок в рабочем репозитории|не изменяйте/i);
+});
+
+test("examples/taste-rules-example.md exists and documents the private extension DTO pattern", async () => {
+  const examplePath = join(ROOT, "examples", "taste-rules-example.md");
+  assert.equal(await exists(examplePath), true, "Missing examples/taste-rules-example.md");
+
+  const content = await readFile(examplePath, "utf8");
+  assert.match(content, /~\/\.codex\/swift-craft\/<project-slug>\/taste-rules\.md/);
+  assert.ok(content.includes("[dto]"), "taste-rules-example.md must include [dto] section");
+  assert.match(content, /private extension\s+\w+Response/);
+  assert.ok(content.includes("❌") && content.includes("✅"), "taste-rules-example.md must include ❌ / ✅ snippets");
+  for (const tag of ["[bdui-widget]", "[swiftui-view]", "[reuse]", "[scope]"]) {
+    assert.ok(content.includes(tag), `taste-rules-example.md should include ${tag} section`);
+  }
+  assert.equal(
+    PERSONAL_HOME_PATH_RE.test(content),
+    false,
+    "examples/taste-rules-example.md must not contain machine-local /Users/<user>/ paths",
+  );
+});
+
+test("README installation docs match manifests, all 8 skills, local links, and zero /Users/ paths", async () => {
   const readme = await readFile(join(ROOT, "README.md"), "utf8");
 
   assert.ok(readme.includes(".codex-plugin/plugin.json"));
   assert.ok(readme.includes(".agents/plugins/marketplace.json"));
   assert.ok(readme.includes("Swift Super Review"));
+  assert.ok(readme.includes("~/.codex/swift-craft/<project-slug>/"));
   assert.ok(readme.includes("npm run build"));
   assert.ok(readme.includes("npm run validate"));
   assert.ok(readme.includes("npm test"));
+  assert.equal(
+    PERSONAL_HOME_PATH_RE.test(readme),
+    false,
+    "README.md must not contain machine-local /Users/<user>/ paths",
+  );
 
   for (const skill of EXPECTED_SKILLS) {
     assert.ok(readme.includes(`$${skill}`), `README.md should document $${skill}`);
   }
 
   for (const referencedPath of [
+    "examples/taste-rules-example.md",
     "examples/profile-bdui-hybrid.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",

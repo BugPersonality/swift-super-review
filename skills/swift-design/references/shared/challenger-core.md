@@ -6,8 +6,8 @@ Every candidate finding produced by a Reader must survive an independent **Blind
 
 Give the Challenger **only**:
 1. The stripped candidate claims (fields from `finding-template.md`: `Anchor`, `Claim`, `Evidence Trace`, `Impact`, `Fix Sketch`) and the lens name.
-2. Exact file paths needed to inspect code, callers, shared roots, build manifests, and linter configs.
-3. The Phase 0 `Context Packet` (`Project Profile`, `Zone Map`, `Task Scope Contract`, `Shared UI Roots`).
+2. Exact file paths needed to inspect code, callers, shared roots, build manifests, linter configs, and (when `local_memory_path` is set) `~/.codex/swift-craft/<project-slug>/{taste-rules.md,exemplars.md,components-index.md}`.
+3. The Phase 0 `Context Packet` (`Project Profile` including `local_memory_path` and `loaded_taste_tags`, `Zone Map`, `Task Scope Contract`, `Shared UI Roots`).
 
 **NEVER pass:** the Reader's internal reasoning chain, confidence persuasion, or any hint of the desired verdict. The Challenger reads the source directly and independently.
 
@@ -38,11 +38,18 @@ Evaluate **every** candidate against all 5 lines in order:
 - If the behavior is an explicit, documented, reasoned tradeoff whose premise still holds, mark `disputed` or `tradeoff` instead of `stands`.
 
 ### Line 5 — Anti-Dogma & Hard Target Lock (Automatic Kill Switch)
+
+**Policy Hierarchy (Level 1 > Level 2 > Level 3):**
+- **Level 1 (Hard Target Lock):** `ios_min`, compiler/Swift concurrency flags, and platform bans (`version-gates.md`). Cannot be overridden by any taste rule or exemplar.
+- **Level 2 (Authoritative Project & Personal Policy):** verified rules from the user's `~/.codex/swift-craft/<project-slug>/taste-rules.md` (see [project-memory.md](project-memory.md)) — **when the rule's canonical tag matches the file under review AND the rule obeys Level 1 `ios_min` Target Lock** — plus `~/.codex/swift-craft/<project-slug>/profile.md`, optional `.super-review/profile.md`, repo docs (`AGENTS.md`, `ARCHITECTURE.md`), and linter configs. A finding backed by a verified, tag-matching `taste-rules.md` rule and a sound Lines 1–4 code trace **`stands`** (it is NOT generic dogma).
+- **Level 3 (Local Sibling Evidence):** 3–5 recent sibling `.swift` files in the same module/folder and live files referenced by `exemplars.md`.
+
 You **MUST** mark `falls` if the candidate violates **any** of these rules:
-1. **Hard Target Lock violation:** suggests an API, syntax, or pattern requiring a higher OS than `ios_min` (e.g., `@Observable`, `ScrollPosition`, Liquid Glass, `Observations`, `@State` macro on an iOS 15/16 target), an unconfirmed Swift/Xcode toolchain feature, or Swift Testing Exit Tests on an iOS target.
-2. **Alien architecture imposition:** pushes MV, MVVM, TCA, VIPER, or Clean idioms that contradict `.super-review/profile.md`, `AGENTS.md`, or the touched module's 3–5 sibling files / BDUI contract.
-3. **Linter duplication or contradiction:** flags formatting/style already enforced by `.swiftlint.yml` / `.swiftformat` / `.swift-format` / `.editorconfig`, OR complains about a rule the repo explicitly disabled.
-4. **Invented scope:** demands features, edge-case hardening, or abstractions absent from `Task Scope Contract` (FFD/MCP ticket) and not causing an actual runtime defect.
+1. **Hard Target Lock violation (Level 1):** suggests an API, syntax, or pattern requiring a higher OS than `ios_min` (e.g., `@Observable`, `ScrollPosition`, Liquid Glass, `Observations`, `@State` macro on an iOS 15/16 target), an unconfirmed Swift/Xcode toolchain feature, or Swift Testing Exit Tests on an iOS target — **even if a stale `taste-rules.md` entry mentioned it**.
+2. **Misapplied taste tag or fabricated rule:** cites `taste-rules.md` or `exemplars.md`, but the rule does not actually exist in `~/.codex/swift-craft/<project-slug>/taste-rules.md`, its tag does not apply to the file/zone under review (e.g., applying `[bdui-widget]` to a `native-swiftui` screen or `[dto]` to a `View`), or the cited exemplar path does not support the claim.
+3. **Alien architecture imposition:** pushes MV, MVVM, TCA, VIPER, or Clean idioms that contradict `~/.codex/swift-craft/<project-slug>/{profile.md,taste-rules.md}`, `.super-review/profile.md`, `AGENTS.md`, or the touched module's 3–5 sibling files / BDUI contract.
+4. **Linter duplication or contradiction:** flags formatting/style already enforced by `.swiftlint.yml` / `.swiftformat` / `.swift-format` / `.editorconfig`, OR complains about a rule the repo explicitly disabled.
+5. **Invented scope:** demands features, edge-case hardening, or abstractions absent from `Task Scope Contract` (FFD/MCP ticket), absent from matching `taste-rules.md`, and not causing an actual runtime defect.
 
 ## Verdicts
 

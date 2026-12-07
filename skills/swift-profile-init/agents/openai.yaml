@@ -1,6 +1,6 @@
 interface:
   display_name: "Swift Profile Init"
-  short_description: "Опциональный генератор/обновитель .super-review/profile.md: сканирует SPM/Tuist/XcodeGen/xcodeproj/CocoaPods, ios_min, флаги Swift, зоны BDUI/SwiftUI/UIKit и DesignSystem"
-  default_prompt: "Используй $swift-profile-init чтобы просканировать этот iOS-репозиторий и подготовить черновик .super-review/profile.md для подтверждения."
+  short_description: "Генератор/обновитель ~/.codex/swift-craft/<slug>/profile.md (zero-footprint вне репо; --in-repo для .super-review/profile.md): сканирует SPM/Tuist/XcodeGen/xcodeproj/CocoaPods, ios_min, флаги Swift, зоны BDUI/SwiftUI/UIKit и DesignSystem"
+  default_prompt: "Используй $swift-profile-init чтобы просканировать этот iOS-репозиторий и подготовить черновик ~/.codex/swift-craft/<project-slug>/profile.md для подтверждения (без создания файлов в рабочем репо)."
 policy:
   allow_implicit_invocation: false

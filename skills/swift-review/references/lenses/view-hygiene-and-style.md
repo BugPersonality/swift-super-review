@@ -1,20 +1,34 @@
 # Lens: View Hygiene & Module Style
 
 Catch SwiftUI and BDUI View clutter, leaked business logic, duplicate state,
-and incoherent decomposition — **strictly calibrated against the 3–5 sibling
-files of the same module** from Phase 0 `Zone Map` and the repository's active
-linter/formatter configs.
+incoherent decomposition, and deviations from learned personal/project taste
+rules — **strictly calibrated against active tags in
+`~/.codex/swift-craft/<project-slug>/taste-rules.md` + `exemplars.md` (when
+present, per [project memory](../shared/project-memory.md)), the 3–5 sibling
+files of the same module from Phase 0 `Zone Map`, and the repository's active
+linter/formatter configs.**
 
 ## Calibration First (Mandatory)
 
-Before flagging anything in this lens, inspect the `Zone Map` entry and read
-the listed sibling `.swift` files in the same module/folder:
-- Identify how siblings separate rendering from logic (MV, MVVM, TCA, VIPER,
-  BDUI renderer + mapper/dispatcher, or custom pattern).
-- Identify how siblings decompose views (private subview structs vs computed
-  `var` properties vs `@ViewBuilder` helpers) and name files/types/actions.
-- Check `Project Profile` for `.swiftlint.yml`, `.swiftformat`, or
-  `swift-format` so you never duplicate or contradict configured tools.
+Before flagging anything in this lens:
+1. **Check local project memory (if `local_memory_path` is active in Phase 0):**
+   - Load **only** the tag sections listed in `loaded_taste_tags` from
+     `~/.codex/swift-craft/<project-slug>/taste-rules.md` (never load unrelated
+     tags blindly).
+   - Open the 1–3 matching live Golden Exemplar files listed in
+     `matched_exemplars` (from `exemplars.md`) and verify they still exist in the
+     repository.
+   - If `local_memory_path` is `none (zero-config)`, skip cleanly and calibrate
+     solely from `.super-review/profile.md`, repo docs, linters, and sibling files.
+2. **Inspect the `Zone Map` entry and read the 3–5 sibling `.swift` files in the
+   same module/folder:**
+   - Identify how siblings separate rendering from logic (MV, MVVM, TCA, VIPER,
+     BDUI renderer + mapper/dispatcher, or custom pattern).
+   - Identify how siblings decompose views (private subview structs vs computed
+     `var` properties vs `@ViewBuilder` helpers), structure DTOs/responses, and
+     name files/types/actions/`// MARK:` sections.
+   - Check `Project Profile` for `.swiftlint.yml`, `.swiftformat`, or
+     `swift-format` so you never duplicate or contradict configured tools.
 
 ## What to Check
 
@@ -61,11 +75,32 @@ ViewModel / Presenter / Reducer / Interactor / Mapper / Service:
 - Interactive icon-only buttons/controls lacking an accessibility label (when
   not already supplied by a wrapped `DesignSystem` control).
 
+### 6. Learned Taste Rules & Golden Exemplar Parity (When Local Memory Exists)
+When `~/.codex/swift-craft/<project-slug>/` is active in Phase 0:
+- **Tag-matched `taste-rules.md` enforcement (Level 2 Policy):** flag concrete
+  violations of rules whose canonical tag matches the file under review — for
+  example, `[dto]` rules on Response/DTO files (such as sprawling top-level
+  response structs instead of 1 root `Response` + `private extension` nested
+  submodels), `[bdui-widget]` rules on BDUI widgets, `[swiftui-view]` rules on
+  SwiftUI Views, `[uikit-hybrid]` rules on UIKit/bridge files, `[architecture]`
+  or `[naming]` / `// MARK:` ordering rules.
+- **Golden Exemplar comparison:** if a matched live file in `exemplars.md`
+  demonstrates a clearer, established structural pattern for the exact same
+  zone/artifact type, cite the live exemplar path and lines alongside the diff.
+- **Strict guardrails:** NEVER apply a taste rule outside its matching tag/zone
+  (e.g., `[bdui-widget]` on a native SwiftUI screen), and NEVER enforce a taste
+  rule that contradicts Level 1 `ios_min` Hard Target Lock or duplicates an
+  active linter rule.
+
 ## Proof & Anti-Dogma Guardrails
 
-- **Mandatory sibling proof:** every architectural, decomposition, or style
-  finding **must quote BOTH** the offending diff lines AND at least one sibling
-  file (`path:L..L`) from the same module proving the local convention.
+- **Mandatory local proof:** every architectural, decomposition, or style
+  finding **must quote BOTH** the offending diff lines AND at least one of:
+  1. A verified, tag-matching rule from `~/.codex/swift-craft/<project-slug>/taste-rules.md`
+     (exact `[tag]` + rule title) and, when relevant, the live `exemplars.md`
+     path (`path:L..L`); **or**
+  2. At least one sibling file (`path:L..L`) from the same module proving the
+     local convention.
 - **NEVER impose alien architecture:**
   - Do NOT demand a `ViewModel` in an MV (`@Observable` + `@Environment`)
     module or demand removing `ViewModel` in an MVVM module.

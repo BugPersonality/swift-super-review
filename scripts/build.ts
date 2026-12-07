@@ -65,6 +65,25 @@ export async function buildPlugin(root: string): Promise<{
       for (const fileName of sharedFiles) {
         await copyFile(join(sharedDir, fileName), join(targetSharedDir, fileName));
       }
+
+      // Sync SKILL.md frontmatter metadata.version with package.json when present
+      const skillMdPath = join(skillsDir, skillName, "SKILL.md");
+      if (await pathExists(skillMdPath)) {
+        const rawSkillMd = await readFile(skillMdPath, "utf8");
+        const fmMatch = /^(---\r?\n)([\s\S]*?)(\r?\n---(?:\r?\n|$))/.exec(rawSkillMd);
+        if (fmMatch) {
+          const updatedFm = fmMatch[2].replace(
+            /(^|\r?\n)(metadata:\r?\n(?:[ \t]+[^\r\n]+\r?\n)*?[ \t]+version:[ \t]*)(["']?)([^"'\r\n]+)\3/,
+            (_m, lead: string, prefix: string, quote: string) =>
+              `${lead}${prefix}${quote || '"'}${pkg.version}${quote || '"'}`,
+          );
+          if (updatedFm !== fmMatch[2]) {
+            const updatedSkillMd = fmMatch[1] + updatedFm + fmMatch[3] + rawSkillMd.slice(fmMatch[0].length);
+            await writeFile(skillMdPath, updatedSkillMd, "utf8");
+          }
+        }
+      }
+
       skillsUpdated.push(skillName);
     }
   }

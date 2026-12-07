@@ -325,6 +325,147 @@ test("validator catches implicit invocation policy regressions and manifest vers
   }
 });
 
+test("validator catches machine-local /Users/... paths in shared/, skills/, README.md, and examples/", async () => {
+  const dir = await createValidFixtureRepo();
+  try {
+    await mkdir(join(dir, "examples"), { recursive: true });
+    await writeFile(
+      join(dir, "shared", "codex-harness.md"),
+      "# Harness\nSee /Users/alice/projects/ios-app for details.\n",
+      "utf8",
+    );
+    await writeFile(
+      join(dir, "skills", "swift-review", "references", "workflow.md"),
+      "# Workflow\nRead `/Users/bob/.codex/swift-craft/app/profile.md`.\n",
+      "utf8",
+    );
+    await writeFile(
+      join(dir, "README.md"),
+      "# Readme\nClone to /Users/charlie/tools/swift-super-review.\n",
+      "utf8",
+    );
+    await writeFile(
+      join(dir, "examples", "taste-rules-example.md"),
+      "# Example\nStored at /Users/dana/.codex/swift-craft/app/taste-rules.md.\n",
+      "utf8",
+    );
+
+    const result = await validatePlugin(dir);
+    assert.ok(
+      result.errors.some((e) => /Machine-local '\/Users\/\.\.\.' path found in shared\/codex-harness\.md/i.test(e)),
+      `Expected /Users/ error in shared/, got: ${JSON.stringify(result.errors)}`,
+    );
+    assert.ok(
+      result.errors.some((e) =>
+        /Machine-local '\/Users\/\.\.\.' path found in skills\/swift-review\/references\/workflow\.md/i.test(e),
+      ),
+      `Expected /Users/ error in skills/, got: ${JSON.stringify(result.errors)}`,
+    );
+    assert.ok(
+      result.errors.some((e) => /Machine-local '\/Users\/\.\.\.' path found in README\.md/i.test(e)),
+      `Expected /Users/ error in README.md, got: ${JSON.stringify(result.errors)}`,
+    );
+    assert.ok(
+      result.errors.some((e) =>
+        /Machine-local '\/Users\/\.\.\.' path found in examples\/taste-rules-example\.md/i.test(e),
+      ),
+      `Expected /Users/ error in examples/, got: ${JSON.stringify(result.errors)}`,
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("validator catches SKILL.md metadata.version mismatch and buildPlugin syncs it back", async () => {
+  const dir = await createValidFixtureRepo();
+  try {
+    await writeFile(
+      join(dir, "skills", "swift-review", "SKILL.md"),
+      [
+        "---",
+        "name: swift-review",
+        'description: "Mismatched skill metadata version."',
+        "disable-model-invocation: true",
+        "metadata:",
+        '  version: "0.0.1"',
+        "---",
+        "",
+        "# swift-review",
+        "See [workflow](references/workflow.md) and [gates](references/shared/version-gates.md).",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+
+    const mismatch = await validatePlugin(dir);
+    assert.ok(
+      mismatch.errors.some((e) =>
+        /Skill 'swift-review' SKILL\.md metadata\.version mismatch \(expected 1\.0\.0, got 0\.0\.1\)/i.test(e),
+      ),
+      `Expected metadata.version mismatch error, got: ${JSON.stringify(mismatch.errors)}`,
+    );
+
+    await buildPlugin(dir);
+    const synced = await validatePlugin(dir);
+    assert.deepEqual(synced.errors, [], `Expected buildPlugin to sync metadata.version, got: ${synced.errors.join("; ")}`);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("validator requires ~/.codex/swift-craft/ boundary documentation in swift-craft, swift-learn, and swift-profile-init", async () => {
+  const dir = await createValidFixtureRepo();
+  try {
+    for (const skill of ["swift-craft", "swift-learn", "swift-profile-init"]) {
+      await mkdir(join(dir, "skills", skill, "agents"), { recursive: true });
+      await mkdir(join(dir, "skills", skill, "references"), { recursive: true });
+      await writeFile(
+        join(dir, "skills", skill, "SKILL.md"),
+        [
+          "---",
+          `name: ${skill}`,
+          'description: "Missing out-of-repo memory path."',
+          "disable-model-invocation: true",
+          "metadata:",
+          '  version: "1.0.0"',
+          "---",
+          "",
+          `# ${skill}`,
+          "Writes config locally without documenting out-of-repo path.",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await writeFile(
+        join(dir, "skills", skill, "agents", "openai.yaml"),
+        [
+          "interface:",
+          `  display_name: "${skill}"`,
+          '  short_description: "Fixture skill"',
+          `  default_prompt: "Use $${skill}"`,
+          "policy:",
+          "  allow_implicit_invocation: false",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+    }
+
+    await buildPlugin(dir);
+    const result = await validatePlugin(dir);
+    for (const skill of ["swift-craft", "swift-learn", "swift-profile-init"]) {
+      assert.ok(
+        result.errors.some((e) =>
+          new RegExp(`Skill '${skill}' SKILL\\.md must document zero-footprint local memory path '~\\/\\.codex\\/swift-craft\\/'`).test(e),
+        ),
+        `Expected out-of-repo memory error for ${skill}, got: ${JSON.stringify(result.errors)}`,
+      );
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("validate CLI exits non-zero when --root points to a broken fixture", async () => {
   const dir = await createValidFixtureRepo();
   try {

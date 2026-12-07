@@ -8,6 +8,8 @@ type YamlValue = string | number | boolean | null | YamlObject;
 const HARDCODED_MODEL_RE = /(?:gpt-6|gpt-5|claude-|gemini-)/i;
 const NON_SWIFT_LANGUAGE_RE = /\b(?:clickhouse|golang|tokio|spring\s+boot)\b/i;
 const LEGACY_RUNTIME_FILE_RE = /(?:^|\/)(?:\.?mcp\.json|mcp\.m?js)$/;
+const PERSONAL_HOME_PATH_RE = /(?:^|[\s(`"'])\/Users\/[A-Za-z0-9._-]+\//;
+const OUT_OF_REPO_MEMORY_RE = /~\/\.codex\/swift-craft\//;
 
 function parseRootArg(argv: string[]): string {
   const idx = argv.indexOf("--root");
@@ -240,6 +242,9 @@ export async function validatePlugin(root: string): Promise<{
         const hit = text.match(NON_SWIFT_LANGUAGE_RE)?.[0];
         errors.push(`Leftover non-Swift language reference '${hit}' found in ${rel}`);
       }
+      if (PERSONAL_HOME_PATH_RE.test(text)) {
+        errors.push(`Machine-local '/Users/...' path found in ${rel} (use portable '~/...' paths).`);
+      }
     }
   }
 
@@ -267,7 +272,8 @@ export async function validatePlugin(root: string): Promise<{
       if (!(await pathExists(skillMdPath))) {
         errors.push(`Skill '${skillName}' is missing SKILL.md.`);
       } else {
-        const fm = parseFrontmatter(await readFile(skillMdPath, "utf8"));
+        const skillMdText = await readFile(skillMdPath, "utf8");
+        const fm = parseFrontmatter(skillMdText);
         if (!fm) {
           errors.push(`Skill '${skillName}' SKILL.md is missing YAML frontmatter.`);
         } else {
@@ -280,6 +286,24 @@ export async function validatePlugin(root: string): Promise<{
           if (fm["disable-model-invocation"] !== true) {
             errors.push(`Skill '${skillName}' SKILL.md must set 'disable-model-invocation: true'.`);
           }
+          if (
+            isObject(fm.metadata) &&
+            typeof fm.metadata.version === "string" &&
+            pkg.version &&
+            fm.metadata.version !== pkg.version
+          ) {
+            errors.push(
+              `Skill '${skillName}' SKILL.md metadata.version mismatch (expected ${pkg.version}, got ${fm.metadata.version}).`,
+            );
+          }
+        }
+        if (
+          (skillName === "swift-craft" || skillName === "swift-learn" || skillName === "swift-profile-init") &&
+          !OUT_OF_REPO_MEMORY_RE.test(skillMdText)
+        ) {
+          errors.push(
+            `Skill '${skillName}' SKILL.md must document zero-footprint local memory path '~/.codex/swift-craft/'.`,
+          );
         }
       }
 
@@ -359,6 +383,9 @@ export async function validatePlugin(root: string): Promise<{
           const hit = text.match(NON_SWIFT_LANGUAGE_RE)?.[0];
           errors.push(`Leftover non-Swift language reference '${hit}' found in ${rel}`);
         }
+        if (PERSONAL_HOME_PATH_RE.test(text)) {
+          errors.push(`Machine-local '/Users/...' path found in ${rel} (use portable '~/...' paths).`);
+        }
 
         if (!file.endsWith(".md")) continue;
 
@@ -383,6 +410,21 @@ export async function validatePlugin(root: string): Promise<{
           }
         }
       }
+    }
+  }
+
+  // 5. Check top-level docs and examples for machine-local paths or hardcoded models (when present)
+  const docTargets = [join(root, "README.md"), join(root, "AGENTS.md"), ...(await walk(join(root, "examples")))];
+  for (const docPath of docTargets) {
+    if (!docPath.endsWith(".md") || !(await pathExists(docPath))) continue;
+    const text = await readFile(docPath, "utf8");
+    const rel = relative(root, docPath).replace(/\\/g, "/");
+    if (PERSONAL_HOME_PATH_RE.test(text)) {
+      errors.push(`Machine-local '/Users/...' path found in ${rel} (use portable '~/...' paths).`);
+    }
+    if (HARDCODED_MODEL_RE.test(text)) {
+      const hit = text.match(HARDCODED_MODEL_RE)?.[0];
+      errors.push(`Hardcoded model name '${hit}' found in ${rel}`);
     }
   }
 

@@ -14,6 +14,7 @@ Always open with a compact **Контекст ревью** block, followed by th
 ## Контекст ревью
 - **Цель / Scope:** `<PR / ветка / локальный diff>` · **Задача:** `<MCP ticket / FFD / diff-only>`
 - **Project Profile:** `ios_min: <X.Y>` · `Swift <mode>` · `Strict: <level>` · `Approachable: <state>` · `DefaultIsolation: <state>`
+- **Локальная память:** `<~/.codex/swift-craft/<slug>/ · теги: [dto], [bdui-widget] | не найдена (zero-config)>`
 - **Затронутые зоны:** `<path -> bdui | native-swiftui | uikit-hybrid>`
 - **Покрытие:** `<N/N файлов прочитано>`, линзы: `<list>`, Challenger: `<blind independent | single-agent fallback>`, отфильтровано Challenger-ом: `<K>`
 
@@ -23,10 +24,10 @@ Always open with a compact **Контекст ревью** block, followed by th
 *(Только `stands` с доказанным риском рантайм-дефекта, data race, утечки памяти/Task, потери состояния, краша декодинга BDUI или регрессии в общем компоненте.)*
 
 ### 2. Выдумки AI, Scope Creep и переиспользование
-*(Только `stands`: оверинжиниринг и лишний код вне Task Scope Contract, велосипеды с точным путём к существующему компоненту в `shared_ui_roots`, непрошенные правки общих компонентов / leaky flags.)*
+*(Только `stands`: оверинжиниринг и лишний код вне Task Scope Contract, велосипеды с точным путём к существующему компоненту в `shared_ui_roots` / `components-index.md`, непрошенные правки общих компонентов / leaky flags.)*
 
 ### 3. Гигиена View и соответствие стилю модуля
-*(Только `stands`: бизнес-логика, форматирование, лишний `@State` или хаотичное разбиение методов во View, противоречащее 3–5 соседним файлам того же модуля — без дублирования SwiftLint/SwiftFormat.)*
+*(Только `stands`: бизнес-логика, форматирование, лишний `@State`, хаотичное разбиение методов во View или расхождение с активными тегами `taste-rules.md` / эталонами `exemplars.md` и 3–5 соседними файлами того же модуля — без дублирования SwiftLint/SwiftFormat.)*
 
 ### 4. Требует подтверждения
 *(Пункты с вердиктом `tradeoff`, `disputed`, либо `no verdict` из-за недоступного внешнего контекста/зависимости — с чётким вопросом команде.)*

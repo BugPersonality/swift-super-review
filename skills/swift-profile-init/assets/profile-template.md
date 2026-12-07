@@ -1,6 +1,10 @@
 # Project Profile for `swift-super-review`
 
-> Этот файл читается в Phase 0 с наивысшим приоритетом. Держите его коротким (35–60 строк) и обновляйте при смене `ios_min`, флагов Swift или карты модулей (например, через `$swift-profile-init`).
+> По умолчанию хранится вне рабочего репозитория в `~/.codex/swift-craft/<project-slug>/profile.md` (zero-footprint; либо в `.super-review/profile.md` при явном `--in-repo`). Читается в Phase 0 с наивысшим приоритетом. Держите файл коротким (35–60 строк) и обновляйте через `$swift-profile-init`.
+
+## Memory Identity
+- `project_slug`: "<repo-basename>-<hash6>"
+- `repo_basename`: "<repo-basename>"
 
 ## Target & Toolchain (Hard Target Lock)
 - `ios_min`: "16.0" # Источник: <путь к файлу сборки>

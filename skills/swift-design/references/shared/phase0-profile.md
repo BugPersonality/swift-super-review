@@ -40,24 +40,28 @@ For `SWIFT_APPROACHABLE_CONCURRENCY` and `SWIFT_DEFAULT_ACTOR_ISOLATION`, distin
 
 If multiple targets have different deployment targets, record the **lowest `ios_min` applicable to each touched module** (if shared across targets, use the lowest consumer `ios_min`). If `ios_min` cannot be determined from any manifest, state `ios_min: unknown (assumed conservative iOS 15)` and mark version-dependent checks accordingly.
 
-## 0.3 Per-Module Zone & Style Profiling
+## 0.3 Per-Module Zone, Local Memory & Style Profiling
 
 A single iOS repository frequently mixes **BDUI**, **Native SwiftUI** (MV / MVVM / TCA / VIPER / custom), and **UIKit hybrid** modules. Never apply one monolithic architecture assumption across the whole repo.
 
-Resolve style and architecture **per touched module/folder** using strict precedence:
+Resolve style, exemplars, and architecture **per touched module/folder** using strict precedence:
 
-1. `.super-review/profile.md` (explicit project map, if present)
-2. `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, or module-local `README.md`
-3. Linter & formatter configs: `.swiftlint.yml`, `.swiftformat`, `.swift-format`, `.editorconfig`
+1. **Out-of-repo local project memory (Tier 0 — zero footprint in work repo):**
+   - Resolve `~/.codex/swift-craft/<project-slug>/` deterministically per [project-memory.md](project-memory.md) (`profile.md`, `taste-rules.md`, `exemplars.md`, `components-index.md`).
+   - If present, load `profile.md` first, read `components-index.md` for ready `DesignSystem`/`SharedUI`/`BDUI/Core` entries, and apply **tag-selective loading**: load **only** the canonical tag sections from `taste-rules.md` (e.g., `[dto]`, `[bdui-widget]`, `[swiftui-view]`, `[uikit-hybrid]`, `[architecture]`, `[reuse]`, `[scope]`, `[naming]`, `[tests]`) and the **1–3 matching Golden Exemplars** from `exemplars.md` relevant to the touched/requested files.
+   - If absent, record `local_memory_path: none (zero-config)` and `loaded_taste_tags: []` — never create files automatically during Phase 0.
+2. **Optional in-repo project profile:** `.super-review/profile.md` (explicit team-shared project map, if present; supplements or acts as fallback if out-of-repo `profile.md` is absent).
+3. **Repository architecture & team docs:** `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, or module-local `README.md`.
+4. **Linter & formatter configs:** `.swiftlint.yml`, `.swiftformat`, `.swift-format`, `.editorconfig`.
    - Record enabled rules (do **not** duplicate linter findings in review) and explicitly disabled rules (do **not** contradict team opt-outs).
-4. **Local sibling evidence (mandatory for every touched module):** inspect header/skeleton + 3–5 recent sibling `.swift` files in the **same module/folder** to confirm:
+5. **Local sibling evidence (mandatory for every touched module):** inspect header/skeleton + 3–5 recent sibling `.swift` files in the **same module/folder** to confirm:
    - Zone classification: `bdui` | `native-swiftui` | `uikit-hybrid` | `shared-core` | `tests`
    - Local pattern: state ownership (`ObservableObject`/`@StateObject` vs `@Observable` vs TCA `Store`), View/ViewModel split, naming, dependency injection, error handling.
 
 ### Shared UI & Dependency Checkout Discovery
 
 Also record in the Context Packet:
-- **`shared_ui_roots`**: existing shared UI/component directories in the repo (e.g., `DesignSystem`, `CoreUI`, `SharedUI`, `UIComponents`, `Components`, `Shared`, `CommonUI`, `BDUI/Core`, `Extensions`). Readers use these paths to detect both **reinvented components** and **shared blast radius**.
+- **`shared_ui_roots`**: existing shared UI/component directories in the repo (e.g., `DesignSystem`, `CoreUI`, `SharedUI`, `UIComponents`, `Components`, `Shared`, `CommonUI`, `BDUI/Core`, `Extensions`), enriched with verified entries from `components-index.md` if present. Readers use these paths to detect both **reinvented components** and **shared blast radius**.
 - **`dependency_roots`**: read-only local package checkouts when verifying third-party behavior (`.build/checkouts`, `DerivedData/*/SourcePackages/checkouts`, `Pods/`, `Tuist/.build/checkouts`, `Vendor/`). Never treat unresolved guesses about dependencies as facts.
 
 ## Compact Context Packet Format
@@ -74,6 +78,9 @@ project_profile:
   swift_approachable_concurrency: "unset_inherited" # explicit_on | explicit_off | unset_inherited
   swift_default_actor_isolation: "unset_inherited"  # explicit_on(MainActor) | explicit_off(nonisolated) | unset_inherited
   linters: [".swiftlint.yml", ".swiftformat"]
+  local_memory_path: "~/.codex/swift-craft/shop-ios-a3f91c" # or "none (zero-config)"
+  loaded_taste_tags: ["[dto]", "[bdui-widget]", "[reuse]", "[scope]"] # only tags matching touched files
+  matched_exemplars: ["Modules/BDUI/Widgets/PromoBanner/PromoBannerWidgetView.swift"]
   shared_ui_roots: ["Modules/DesignSystem", "Modules/BDUI/Core"]
   dependency_roots: ["Tuist/.build/checkouts"]
 zones:

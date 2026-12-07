@@ -3,7 +3,7 @@ name: swift-defects
 description: "Глубокий read-only аудит runtime-дефектов Swift, SwiftUI, UIKit и BDUI: краши, утечки памяти, гонки Swift Concurrency, жизненный цикл View и сбои декодинга с жёстким замком на iOS Deployment Target и слепым Challenger."
 disable-model-invocation: true
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Swift Defects Review (`$swift-defects`)

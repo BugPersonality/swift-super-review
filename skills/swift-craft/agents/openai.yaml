@@ -1,0 +1,6 @@
+interface:
+  display_name: "Swift Craft"
+  short_description: "Spec-gated реализация на Swift/SwiftUI/BDUI/UIKit по эталонам проекта и личным правилам стиля без выдумок AI, велосипедов и нарушения ios_min"
+  default_prompt: "Используй $swift-craft, чтобы реализовать задачу в стиле проекта и эталонных файлов после короткого Spec Gate."
+policy:
+  allow_implicit_invocation: false

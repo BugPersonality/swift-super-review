@@ -3,24 +3,27 @@ name: swift-review
 description: "Codex-first unified read-only review of Swift, SwiftUI, UIKit, and BDUI PRs or local diffs: catches AI over-engineering, reinvented components, shared blast radius, View hygiene drift, and target-locked runtime defects."
 disable-model-invocation: true
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Swift Review
 
 **Unified, read-only Swift / SwiftUI / UIKit / BDUI code review for Codex.** Find
 real defects, AI-generated over-engineering, reinvented components, unrequested
-blast radius on shared modules, and View hygiene violations — calibrated to the
-repository's actual deployment target (`ios_min`), Swift toolchain, linters, and
-per-module architecture (BDUI, native SwiftUI MV/MVVM/TCA/custom, or UIKit
+blast radius on shared modules, and View hygiene / personal style drift — calibrated
+to the repository's actual deployment target (`ios_min`), Swift toolchain, linters,
+optional zero-footprint local style memory (`~/.codex/swift-craft/<project-slug>/`),
+and per-module architecture (BDUI, native SwiftUI MV/MVVM/TCA/custom, or UIKit
 hybrid).
 
 Every finding requires **proof-by-trace** (quoted code lines, exact existing
-component path, caller grep, or sibling module reference) and must survive an
-independent blind 5-line challenge.
+component path, caller grep, matching `taste-rules.md` / `exemplars.md` rule, or
+sibling module reference) and must survive an independent blind 5-line challenge.
 
-This review is strictly **read-only**. It does not edit source code, run builds
-or tests, push branches, or post external comments.
+This review is strictly **read-only**. It does not edit source code, local memory,
+run builds or tests, push branches, or post external comments. If no local memory
+exists under `~/.codex/swift-craft/<project-slug>/`, `$swift-review` runs 100%
+zero-config from repository manifests and sibling files.
 
 ## Inputs
 
@@ -48,7 +51,10 @@ explicitly overridden by the user) following
 1. Run [Phase 0 profiling](references/shared/phase0-profile.md) to build the
    compact `Project Profile`, per-module `Zone Map`, `Task Scope Contract`, and
    `Shared UI Roots`, locking availability via
-   [version gates](references/shared/version-gates.md).
+   [version gates](references/shared/version-gates.md) and tag-selectively
+   loading any existing [local project memory](references/shared/project-memory.md)
+   (`profile.md`, matching `taste-rules.md` tags, `exemplars.md`,
+   `components-index.md`).
 2. Route core and conditional lenses plus matching zone overlays to fresh
    parallel readers using [the finding template](references/shared/finding-template.md).
 3. Run an independent blind Challenger pass using

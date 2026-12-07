@@ -1,26 +1,31 @@
 ---
 name: swift-profile-init
-description: "Опциональный генератор и обновитель .super-review/profile.md для iOS/Swift-репозитория: адаптивно сканирует систему сборки, ios_min, флаги Swift Concurrency, зоны (BDUI/SwiftUI/UIKit), DesignSystem и линтеры, показывает черновик на русском и записывает профиль только после подтверждения пользователя."
+description: "Опциональный генератор и обновитель локального профиля проекта (~/.codex/swift-craft/<project-slug>/profile.md, zero-footprint вне рабочего репо; либо .super-review/profile.md при явном --in-repo): сканирует систему сборки, ios_min, флаги Swift Concurrency, зоны (BDUI/SwiftUI/UIKit), DesignSystem и линтеры, показывает черновик на русском и записывает профиль только после подтверждения пользователя."
 disable-model-invocation: true
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Swift Profile Init (`$swift-profile-init`)
 
-**Опциональный одноразовый генератор/обновитель `.super-review/profile.md`.** Все остальные навыки `swift-super-review` (`$swift-review`, `$swift-defects`, `$swift-design`, `$swift-perf`, `$swift-tests`) работают автоматически и без профиля, но короткий `.super-review/profile.md` (35–60 строк) экономит токены Phase 0 и жёстко фиксирует вашу карту зон (BDUI / Native SwiftUI / UIKit), `ios_min` и пути `DesignSystem`.
+**Опциональный генератор и обновитель профиля проекта без следов в рабочем репозитории.** По умолчанию записывает компактный `profile.md` (35–60 строк) во внешнюю локальную память **`~/.codex/swift-craft/<project-slug>/profile.md`** (см. [локальную память проекта](references/shared/project-memory.md)), не создавая ни одного файла и ни одной записи в `.gitignore` внутри корпоративного репозитория.
+
+Все остальные навыки `swift-super-review` (`$swift-review`, `$swift-craft`, `$swift-learn`, `$swift-defects`, `$swift-design`, `$swift-perf`, `$swift-tests`) работают и без предварительного запуска `$swift-profile-init`, но готовый `profile.md` ускоряет Phase 0 и жёстко фиксирует вашу карту зон (`BDUI` / `Native SwiftUI` / `UIKit`), `ios_min` и пути `DesignSystem`.
 
 ## Критические ограничения записи
 
-- **`$swift-profile-init` — ЕДИНСТВЕННЫЙ навык в наборе, которому разрешено создавать или обновлять файл `.super-review/profile.md`**, и **ТОЛЬКО после явного подтверждения черновика пользователем**.
-- **НИКОГДА не изменяйте исходный код приложения**, файлы сборки (`Package.swift`, `Project.swift`, `*.pbxproj`, `*.xcconfig`, `Podfile`), конфиги линтеров, `AGENTS.md` или любые другие файлы вне `.super-review/profile.md`.
+- **Путь записи по умолчанию (zero-footprint):** `~/.codex/swift-craft/<project-slug>/profile.md` (вне рабочего репозитория).
+- **Явный opt-in для команды (`--in-repo`):** запись в `.super-review/profile.md` внутри рабочего репозитория разрешена **ТОЛЬКО** если пользователь явно передал `--in-repo` (или прямо попросил сохранить профиль в репозиторий для шаринга с командой).
+- **Обязательное подтверждение:** записывайте файл **ТОЛЬКО после показа полного черновика пользователю и получения его явного одобрения**.
+- **НИКОГДА не изменяйте исходный код приложения**, файлы сборки (`Package.swift`, `Project.swift`, `*.pbxproj`, `*.xcconfig`, `Podfile`), конфиги линтеров, `AGENTS.md`, `.gitignore` или любые другие файлы в рабочем репозитории.
 - Не запускайте сборку (`xcodebuild`, `swift build`, `tuist generate`) и не устанавливайте зависимости — сканирование выполняется только чтением файлов.
 - **Язык общения и черновика по умолчанию:** русский (если пользователь явно не пишет на другом языке).
 
 ## Запуск
 
-1. Если пользователь запросил справку — кратко объясните, зачем нужен `.super-review/profile.md`, и остановитесь.
-2. Проведите адаптивное сканирование репозитория по [workflow](references/workflow.md) с опорой на правила из [Phase 0](references/shared/phase0-profile.md) и [матрицы версий](references/shared/version-gates.md).
-3. Сформируйте компактный черновик профиля по [шаблону профиля](assets/profile-template.md) (если `.super-review/profile.md` уже существует — покажите, что именно изменилось).
-4. Покажите черновик пользователю на русском языке с указанием источников каждого найденного факта и запросите явное подтверждение (`да / правки`).
-5. **Только после подтверждения пользователя** запишите `.super-review/profile.md`.
+1. Если пользователь запросил справку — кратко объясните, что создаётся `~/.codex/swift-craft/<project-slug>/profile.md` (или `.super-review/profile.md` с `--in-repo`), и остановитесь.
+2. Определите `<project-slug>` по правилам [локальной памяти проекта](references/shared/project-memory.md) и проверьте, передан ли флаг `--in-repo`.
+3. Проведите адаптивное сканирование репозитория по [workflow](references/workflow.md) с опорой на правила [Phase 0](references/shared/phase0-profile.md) и [матрицы версий](references/shared/version-gates.md).
+4. Сформируйте компактный черновик профиля по [шаблону профиля](assets/profile-template.md) (если целевой `profile.md` уже существует — покажите, что именно изменилось).
+5. Покажите черновик пользователю на русском языке с указанием целевого пути записи и источников каждого найденного факта и запросите явное подтверждение (`да / правки`).
+6. **Только после подтверждения пользователя** запишите `profile.md` по подтверждённому пути.

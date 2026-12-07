@@ -25,18 +25,27 @@ Execute [Phase 0](shared/phase0-profile.md) read-only before launching readers:
      Xcode version (if detectable), independent flags
      `SWIFT_APPROACHABLE_CONCURRENCY` and `SWIFT_DEFAULT_ACTOR_ISOLATION`,
      active linter/formatter configs (`.swiftlint.yml`, `.swiftformat`,
-     `swift-format`), and test framework (`XCTest` / `Swift Testing` / mixed).
+     `swift-format`), test framework (`XCTest` / `Swift Testing` / mixed), and
+     zero-footprint [local project memory](shared/project-memory.md) resolution
+     (`local_memory_path`, `loaded_taste_tags`, `matched_exemplars`).
+     - If `~/.codex/swift-craft/<project-slug>/` exists, load `profile.md`,
+       `components-index.md`, **only** the `taste-rules.md` tag sections matching
+       the touched files, and the 1–3 matching Golden Exemplars from
+       `exemplars.md`. If absent, record `local_memory_path: none (zero-config)`
+       and proceed cleanly with zero setup required.
    - **`Task Scope Contract`**: read-only fetch of ticket via user's connected
      MCP server and/or local FFD doc → *in scope* vs *explicitly out of scope*.
      If neither is provided, mark `mode: diff-only`.
    - **`Zone Map`**: per touched module/directory, resolve rules in strict
-     priority order (`.super-review/profile.md` > `AGENTS.md`/`ARCHITECTURE.md`
+     priority order (`~/.codex/swift-craft/<project-slug>/{profile.md,taste-rules.md,exemplars.md,components-index.md}`
+     > optional `.super-review/profile.md` > `AGENTS.md`/`ARCHITECTURE.md`
      > linter configs > 3–5 recent sibling `.swift` files in the same folder)
      and classify each module into `bdui`, `native-swiftui`, or `uikit-hybrid`
      (with sibling file paths attached).
    - **`Shared UI Roots`**: detected shared component/extension paths
      (`DesignSystem`, `CoreUI`, `SharedUI`, `Components`, `Extensions`,
-     `BDUI/Core`, etc.).
+     `BDUI/Core`, etc.), enriched with verified entries from
+     `components-index.md` when present.
 
 Keep pre-dispatch reads lean: gather metadata, diff, and file paths without
 reading every scoped/sibling file in full into orchestrator context.
@@ -90,11 +99,16 @@ Attach the matching zone overlay(s) to every reader whose files touch that zone:
 
 Give each reader a fresh context containing only:
 - Pinned revision + exact scoped file list + `D..H` diff (including removed lines).
-- The Phase 0 Context Packet (`Project Profile`, `Zone Map` with sibling paths,
+- The Phase 0 Context Packet (`Project Profile` with `local_memory_path` /
+  `loaded_taste_tags` / `matched_exemplars`, `Zone Map` with sibling paths,
   `Task Scope Contract`, `Shared UI Roots`).
 - Paths to its assigned lens(es), matching zone overlay(s),
-  [version gates](shared/version-gates.md), and
-  [finding template](shared/finding-template.md).
+  [version gates](shared/version-gates.md),
+  [project memory](shared/project-memory.md), and
+  [finding template](shared/finding-template.md) — plus, when local memory is
+  present, only the matching tag sections from `taste-rules.md`, the 1–3
+  matched `exemplars.md` paths, and `components-index.md` (for reuse/style
+  lenses).
 - Binary `Done when` completion criteria.
 
 Never pass suspected bugs, other readers' outputs, or severity hints.
@@ -110,17 +124,22 @@ Never pass suspected bugs, other readers' outputs, or severity hints.
    independent blind Challenger ([challenger-core.md](shared/challenger-core.md))
    — **never skip this step on non-empty findings**.
    - Strip each reader's narrative reasoning, intent speculation, and confidence.
-   - Pass only structured claims, proof traces, code pointers, `Project Profile`,
-     `Zone Map`, `Task Scope Contract`, and [version gates](shared/version-gates.md).
+   - Pass only structured claims, proof traces, code pointers, `Project Profile`
+     (including `local_memory_path` and `loaded_taste_tags`), `Zone Map`,
+     `Task Scope Contract`, [version gates](shared/version-gates.md),
+     [project memory](shared/project-memory.md), and `~/.codex/swift-craft/<project-slug>/`
+     paths when present so Challenger can independently verify Level 2 policy rules.
    - Challenger audits every candidate against all 5 lines (trace veracity,
-     Hard Target Lock / SDK availability, anti-dogma & module fit, linter/formatter
-     boundary, and scope/deletion proportionality).
+     Hard Target Lock / SDK availability, verified tag-matching `taste-rules.md`
+     vs anti-dogma & module fit, linter/formatter boundary, and scope/deletion
+     proportionality).
 
 ## 4. Decide, Siblings & Report
 
 1. **Orchestrator decision:** Walk surviving traces in source yourself. Reject
-   any claim whose trace fails, violates `ios_min`, contradicts sibling module
-   conventions, or duplicates active `SwiftLint`/`SwiftFormat` rules.
+   any claim whose trace fails, violates `ios_min`, misapplies a `taste-rules.md`
+   tag, contradicts verified project/sibling module conventions, or duplicates
+   active `SwiftLint`/`SwiftFormat` rules.
 2. **Sibling sweep:** For confirmed high-impact defects or shared-component
    regressions, spot-check immediate sibling call paths in the diff/module so
    duplicate bugs are reported once with all locations.
