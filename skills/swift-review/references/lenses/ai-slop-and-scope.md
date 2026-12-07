@@ -31,15 +31,19 @@ edits compared against the Phase 0 `Task Scope Contract` and sibling files.
   `enum` cases or `switch` branches for hypothetical future modes, dead config
   options with one constant caller.
 
-### 3. Defensive Slop, Speculative Conditions & Concurrency Hacks
-- **Speculative conditions & guard bloat:** stacking extra `if`/`guard` checks,
-  redundant `isEmpty`/nil checks, or defensive fallback branches for states
-  already ruled out by the type system, validated upstream, or absent in sibling
-  files of the same module — inflating complexity far beyond real project code.
-- **Complexity parity breach vs siblings/exemplar:** when a routine widget,
-  screen, or DTO introduces noticeably more branching (`if`/`guard`/`switch`) or
-  model indirection than the closest sibling / Golden Exemplar for equivalent
-  requirements. Quote the sibling/exemplar path alongside the bloated diff.
+### 3. Defensive Slop, Speculative Conditions (System Boundary Rule) & Concurrency Hacks
+- **System Boundary Rule violation (`Trust Internal Code`):** defensive
+  validation belongs **strictly at system boundaries** (external API/BDUI
+  JSON decoding, deep links, raw user input, persistence migrations). Inside
+  internal application layers (`View`, `ViewModel`, `Mapper`, internal models),
+  flag speculative `if`/`guard` checks, redundant `isEmpty`/nil checks, or
+  defensive fallback branches for states already guaranteed by Swift's type
+  system, validated upstream, or absent in sibling files of the same module.
+- **Complexity parity breach vs siblings/exemplar (Senior Sniff Test):** when a
+  routine widget, screen, or DTO introduces noticeably more branching
+  (`if`/`guard`/`switch`) or model indirection than the closest sibling / Golden
+  Exemplar for equivalent requirements. Quote the sibling/exemplar path
+  alongside the bloated diff.
 - **Error swallowing:** `try?` discarding actionable errors, empty `catch {}`,
   or silent fallback values (`?? ""`, `?? 0`, `?? []`) that mask broken domain
   or backend contracts instead of surfacing or handling the failure.

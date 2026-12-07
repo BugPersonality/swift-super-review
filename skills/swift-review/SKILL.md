@@ -3,7 +3,7 @@ name: swift-review
 description: "Codex-first unified read-only review of Swift, SwiftUI, UIKit, and BDUI PRs or local diffs: catches AI over-engineering, reinvented components, shared blast radius, View hygiene drift, and target-locked runtime defects."
 disable-model-invocation: true
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # Swift Review

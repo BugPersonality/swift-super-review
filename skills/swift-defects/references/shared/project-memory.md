@@ -78,8 +78,13 @@ Personal and project-calibrated `❌ / ✅` micro-rules distilled by `$swift-lea
   - `[scope]` — diff minimalism, Deletion Test, anti-over-engineering (no single-impl protocols, speculative flags, or drive-by edits)
   - `[naming]` — type/file/method/action naming, `// MARK:` ordering, localization key conventions
   - `[tests]` — `XCTest` / `Swift Testing` organization, fakes/stubs, deterministic async testing
-- **Compact rule format:** `❌` anti-pattern + `✅` preferred pattern + concise 5–10 line Swift snippet (max ~12 lines per rule) + optional path/suffix trigger **`applies_to:`** (e.g., `applies_to: "**/*Response.swift"` or `"Modules/BDUI/**"`) + optional MR provenance **`source: MR #...`** (for rules mined from real team review comments) + optional Golden Exemplar path.
-- **Strict per-tag budget:** **max 10–12 rules per tag** (hard cap: 12) to prevent prompt/context dilution. When a tag approaches 12 rules, run `$swift-learn compact` to merge overlapping rules, drop obsolete ones, or escalate chronic rules to a live Golden Exemplar or `.swiftlint.yml`.
+- **Affirmative Reflex rule format (Anti–Pink Elephant):** Transformer attention has no native logical negation — pasting multi-line `// ❌` bad code into memory primes the model to reproduce the forbidden pattern. Always write rules **affirmatively**:
+  - `applies_to:` (narrow path/suffix glob, e.g., `**/*Response.swift` or `Modules/BDUI/**` — mandatory for module-specific rules to prevent local overfitting)
+  - `✅` positive directive (what TO write)
+  - 1 short prose line `❌ Вместо:` naming the anti-pattern in words only (**NEVER** paste multi-line bad Swift code blocks into `taste-rules.md`)
+  - 5–10 line **positive-only** Swift snippet (strictly obeying `ios_min`)
+  - metadata: `added: YYYY-MM`, optional `source: MR #...`, optional live Golden Exemplar path (max ~12 lines per rule).
+- **Strict per-tag budget:** **max 10–12 rules per tag** (hard cap: 12) to prevent prompt/context dilution. When a tag approaches 12 rules, run `$swift-learn compact` to merge overlapping rules, revoke obsolete/friction-causing ones, or escalate chronic rules to a live Golden Exemplar or `.swiftlint.yml`.
 
 ### 3.4 `components-index.md`
 Compact 1-line-per-component catalog of reusable building blocks in `shared_ui_roots` (`DesignSystem`, `SharedUI`, `CoreUI`, `BDUI/Core`):
@@ -116,7 +121,9 @@ Skills MUST **never** blindly load the entire `taste-rules.md` or every exemplar
 Learning must make generated code **simpler, cleaner, and closer to real team MR expectations** — never more bloated or defensive:
 
 - **ETH Zurich Signal Filter (No Obvious / No Bloat):** NEVER store generic repo overviews, obvious Swift facts, or patterns the agent already sees cleanly in a sibling file. Store **only** non-inferable rules, simplifying project conventions, and recurring MR review blockers (`source: MR #...`).
-- **Anti-Slop Rule Filter:** NEVER store rules that encourage speculative `guard`/`if` clutter, defensive fallbacks for impossible states, single-impl protocols, or wrapper sprawl. Prefer **simplifying rules** («1 root Response + private extension», «no extra checks absent in siblings»).
+- **Anti-Slop & System Boundary Rule Filter:** NEVER store rules that encourage speculative `guard`/`if` clutter inside internal application layers, defensive fallbacks for impossible states, single-impl protocols, or wrapper sprawl. Validate strictly at **system boundaries** (external API/BDUI JSON, deep links, raw user input, persistence migrations); inside application layers, **trust Swift's type system** and upstream contracts. Prefer **simplifying rules** («1 root Response + private extension», «no extra checks absent in siblings»).
+- **CMI Conflict Check & Anti-Overfitting:** Before adding a rule, scan **all tags and `gotchas.md`** for Controlled Memory Interference (contradictory directives across zones). Never turn one module's local MR fix into a repo-wide global rule — lock it with a narrow `applies_to:` glob.
+- **Rule Lifecycle & Revocation (`added: YYYY-MM`):** Every rule carries `added: YYYY-MM` (and `source: MR #...` if from review). During `$swift-learn compact`, actively **revoke/delete** rules that are outdated, overfitted, or causing defensive friction — treat dead rules like dead code.
 - **ACE Micro-Delta Rule (Anti-Context-Collapse):** When updating `taste-rules.md` or `gotchas.md`, **NEVER rewrite the whole file from scratch**. Apply surgical incremental additions, merges, or targeted replacements, and verify zero previously confirmed rules were dropped unintentionally.
 - **Inline Compound Hook (Zero-Loss Follow-Up Capture):** During a `$swift-review` or `$swift-craft` conversation, if the user gives an extra correction or team/MR convention remark (e.g., «не добавляй тут проверку, у нас так не пишут», «запомни: в BDUI экшены именуем через ...»), finish answering/fixing AND offer a concise **1-line ACE micro-delta** to save into `~/.codex/swift-craft/<project-slug>/taste-rules.md` (or `gotchas.md`) — saving ONLY on user confirmation (or directly when the user explicitly says «запомни» / «запиши в память»). Work repository files remain strictly governed by the skill's write boundary below.
 

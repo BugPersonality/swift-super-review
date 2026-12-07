@@ -3,7 +3,7 @@ name: swift-design
 description: "Глубокий read-only аудит архитектуры, границ View/модулей, переиспользования компонентов, blast-radius правок общего кода и AI-оверинжиниринга в гетерогенных iOS-проектах (BDUI + Native SwiftUI + MVVM/TCA + UIKit)."
 disable-model-invocation: true
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # Swift Design Review (`$swift-design`)

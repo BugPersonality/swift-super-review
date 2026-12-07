@@ -1,6 +1,6 @@
 {
   "name": "swift-super-review",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Swift-only, read-only, proof-by-trace code review for SwiftUI, UIKit hybrid, and BDUI iOS codebases in Codex CLI and Codex App.",
   "author": {
     "name": "swift-super-review contributors"

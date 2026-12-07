@@ -3,7 +3,7 @@ name: swift-learn
 description: "Self-learning personal Swift/SwiftUI/BDUI style & MR-blocker distiller that learns from your own git history, manual post-AI edits, past MR/PR review comments (from-mr), and inline chat corrections into zero-footprint out-of-repo local memory (~/.codex/swift-craft/<project-slug>/)."
 disable-model-invocation: true
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # Swift Learn (`$swift-learn`)
@@ -16,7 +16,7 @@ metadata:
 - **НИКОГДА не создавайте, не редактируйте и не удаляйте файлы внутри рабочего репозитория** — ни исходный код, ни `.gitignore`, ни `.super-review/`, ни `AGENTS.md`, ни `.swiftlint.yml`/`.swiftformat`, ни файлы сборки.
 - **Только после подтверждения пользователя (ACE Micro-Delta):** сначала покажите точный черновик / diff предлагаемых изменений на русском языке (с тегами, `applies_to:`, сниппетами и списком отброшенного шума) и запишите в `~/.codex/swift-craft/<project-slug>/` **ТОЛЬКО одобренные пункты**, внося точечные микро-дельты без полной перезаписи файлов памяти.
 - **В рабочем репозитории — строго read-only:** не запускайте сборку (`xcodebuild`, `swift build`, `tuist generate`), тесты, `git commit` или переключение веток; допустимы только read-only git/CLI/MCP-запросы и чтение файлов.
-- **Анти-слоп и ETH Zurich фильтр:** никогда не сохраняйте «обзоры репозитория», очевидные факты из соседних файлов или правила, провоцирующие нейрослоп (лишние защитные `guard`/`if`, фоллбэки на невозможные состояния, протоколы на 1 класс).
+- **Анти-слоп, Affirmative Reflex, CMI и ETH Zurich фильтр:** формулируйте правила **утвердительно** (позитивный Swift-сниппет + 1 текстовая строка `❌ Вместо:`, без многострочных блоков плохого кода — защита от эффекта «розового слона»); проверяйте конфликты по всем тегам (CMI), привязывайте локальные правила узким `applies_to:` и ставьте `added: YYYY-MM` для отзыва устаревших правил в `compact`. Никогда не сохраняйте «обзоры репозитория», очевидные факты из соседних файлов или правила, провоцирующие защитный слоп внутри слоёв приложения.
 - **Hard Target Lock:** ни одно сохранённое правило и ни один Swift-сниппет не имеют права нарушать `ios_min` и toolchain проекта из [матрицы версий](references/shared/version-gates.md).
 - **Язык общения и черновиков по умолчанию:** русский (если пользователь явно не ведёт диалог на другом языке).
 

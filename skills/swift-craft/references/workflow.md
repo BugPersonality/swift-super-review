@@ -129,24 +129,18 @@ Implement strictly inside the approved Spec Gate:
      add noisy redundant `@MainActor` when default isolation is `explicit_on(MainActor)`; offload
      heavy CPU/IO work appropriately).
    - Never emit Swift Testing Exit Tests (`#expect(processExitsWith:)`) in iOS test targets.
-4. **Keep the diff clean, minimal, and at parity with project simplicity (Zero AI Slop):**
-   - **No speculative checks or branch bloat:** do NOT add defensive `if`/`guard`/fallback branches
-     for states ruled out by types, FFD, or absent in sibling files of the same module.
-   - **Model complexity parity:** keep struct/enum/protocol/mapper counts as compact as the opened
-     Golden Exemplar and sibling files (e.g., `1 root Response + private extension` rather than
-     splitting into 6 top-level types or adding unnecessary wrappers/builders).
-   - Pure `View`: no business/pricing/eligibility/routing math, no inline formatting/parsing, no
-     mirrored/derived `@State` synced via `.onAppear`/`.onChange`.
-   - Zero single-implementation protocols without a real test double or sibling module contract.
-   - Zero drive-by edits: do not reformat, reorder, or rewrite unrelated lines or untouched files.
+4. **Keep the diff clean, surgical, and at parity with project simplicity (System Boundary Rule & Karpathy Principles):**
+   - **System Boundary Rule (Trust Internal Code):** validate inputs and handle `.unknown`/fallbacks **strictly at system boundaries** (external BDUI/API JSON, deep links, raw user input, persistence migrations). Inside internal layers (`View`, `ViewModel`, `Mapper`, domain structs), **trust Swift's type system and upstream contracts** — write direct code with zero redundant `guard`/`if` or `?? ""` defaults absent in siblings.
+   - **Model complexity parity (Simplicity First):** keep struct/enum/protocol/mapper counts as compact as the opened Golden Exemplar and sibling files (e.g., `1 root Response + private extension` rather than splitting into 6 top-level types or adding unnecessary wrappers/builders). Apply the **Senior Sniff Test**: *would a senior engineer on MR say this is overcomplicated?* If yes, rewrite it simpler before saving.
+   - **Surgical Changes:** every changed line in `git diff` must trace directly to the approved Spec Gate; leave unrelated formatting, adjacent messy code, and untouched files alone.
+   - Pure `View`: prepare display strings, formatting, and domain decisions in `ViewModel`/`Mapper`; keep `View` purely declarative with zero mirrored `@State`.
+   - Write direct concrete types; introduce a protocol only when a real second conformance or test I/O seam requires it.
    - Respect active `.swiftlint.yml` / `.swiftformat` rules.
-   - Never write to `~/.codex/swift-craft/` during implementation (memory updates happen only via
-     explicit user confirmation in Step 5 / `$swift-learn`), and never create `.super-review/` files
-     inside the work repo.
+   - Keep `~/.codex/swift-craft/` read-only during implementation (memory updates happen only via explicit user confirmation in Step 5 / `$swift-learn`), and create zero config/memory files inside the work repo.
 
 ---
 
-## Step 4 — Mandatory Pre-Delivery Self-Check, Auto-Verify & Complexity Parity
+## Step 4 — Mandatory Pre-Delivery Self-Check, Auto-Verify & Isolated De-Slop / Code-Simplifier
 
 Before delivering the result to the user:
 
@@ -161,26 +155,30 @@ Before delivering the result to the user:
 2. **Exemplar Complexity-Parity & Deletion Pass:**
    - Compare your generated diff against the opened Golden Exemplar / closest sibling in three
      dimensions: **branch count (`if`/`guard`/`switch`)**, **type/model count**, and **LOC**.
-   - If your code has noticeably more branches, defensive guards, or model layers than an equivalent
-     exemplar/sibling without an explicit FFD requirement, strip every non-essential check,
-     wrapper, intermediate variable, and extra type until complexity matches real project code.
+   - Strip every internal defensive check (System Boundary Rule), wrapper, intermediate variable,
+     narration comment, and extra type until complexity matches real project code.
 3. **Inspect your real diff (`git diff` + new files)** line-by-line against every gate in
    [self-check.md](self-check.md).
-4. **Optional fresh read-only critic (recommended for `> ~150` changed LOC or multi-file /
-   shared-touching edits):**
+4. **Isolated `De-Slop / Code-Simplifier` Pass (Beats Self-Conditioning — recommended for `> ~50`
+   changed LOC or multi-file edits):**
    - Following [the Codex harness](shared/codex-harness.md), spawn **1 fresh read-only Codex
-     child** (inheriting the active session model and reasoning effort — **never hardcode a model
-     or override effort**, omit `agent_type`).
+     child** with **zero generator reasoning history** (inheriting the active session model and
+     reasoning effort — **never hardcode a model or override effort**, omit `agent_type`).
+   - **Strict Simplifier Mandate:** instruct the child that its **ONLY** job is to **delete and
+     simplify** — NEVER suggest new features, extra defensive `guard`s, or new abstractions. It
+     checks the diff strictly for:
+     - internal `guard`/`if`/fallback checks violating the System Boundary Rule;
+     - over-complicated models/wrappers/1-impl protocols failing Karpathy's Senior Sniff Test;
+     - violations of `ios_min` Target Lock, loaded `taste-rules.md` (especially `source: MR #...`),
+       exemplar drift, reinvented components, shared blast radius, or View logic clutter.
    - Supply only: the exact diff and touched file paths, Phase 0 `Context Packet`, opened Golden
      Exemplar path(s), loaded `taste-rules.md` / `gotchas.md` rules,
      [version gates](shared/version-gates.md), and [self-check.md](self-check.md).
-   - Require concrete `file:line` proof for any violation across `ios_min` Target Lock,
-     `taste-rules.md` (especially `source: MR #...`), exemplar drift / complexity bloat, AI slop /
-     Deletion Test, reinvented components / shared blast radius, and View hygiene.
-   - If subagents are unavailable, run [self-check.md](self-check.md) thoroughly yourself and do
-     not claim an independent critique.
-5. **Fix all verified catches** directly in code before handoff and re-verify `git diff` stays
-   strictly within the approved Spec Gate (re-run changed-file linter if touched).
+   - If subagents are unavailable, execute the De-Slop / Deletion Pass thoroughly yourself without
+     claiming an isolated pass.
+5. **Apply all verified simplifications & fixes** directly in code before handoff and re-verify
+   `git diff` stays strictly surgical within the approved Spec Gate (re-run changed-file linter if
+   touched).
 
 ---
 

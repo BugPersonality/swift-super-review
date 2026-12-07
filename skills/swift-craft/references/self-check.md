@@ -56,11 +56,14 @@ References:
   in `View.init`, stable `ForEach` IDs (no `UUID()` in `body`), proper `[weak self]` where
   escaping closures / Combine sinks can retain `self`, and safe BDUI fallback decoding.
 
-## 5. Deletion Test, Complexity Parity & Auto-Verify (Zero AI Slop)
-- [ ] **Complexity parity with Golden Exemplar / siblings:** branch count (`if`/`guard`/`switch`),
-  struct/enum/protocol count, and LOC match the simplicity of the opened exemplar/sibling for
-  comparable work — zero extra defensive checks, redundant `guard`s, or over-complicated models
-  absent in project code.
+## 5. Deletion Test, System Boundary Rule, Complexity Parity & Auto-Verify (Zero AI Slop)
+- [ ] **System Boundary Rule (Trust Internal Code):** validation and `.unknown`/fallback branches
+  exist ONLY at external system boundaries (BDUI/API JSON decoding, deep links, raw user input,
+  migrations). Internal layers (`View`, `ViewModel`, `Mapper`) trust Swift's type system with zero
+  speculative `guard`/`if` or `?? ""` clutter.
+- [ ] **Complexity parity & Senior Sniff Test:** branch count (`if`/`guard`/`switch`),
+  struct/enum/protocol count, and LOC match the simplicity of the opened Golden Exemplar/sibling
+  for comparable work (*would a senior engineer on MR say this is overcomplicated?*).
 - [ ] **Zero 1-impl protocols:** no `protocol FooServicing` with one conformance and zero test
   doubles (unless required by the opened exemplar / module boundary).
 - [ ] **Zero wrapper sprawl & speculative code:** no pass-through `Manager`/`Helper`/`Factory`/
@@ -70,20 +73,23 @@ References:
 - [ ] **Automatic local verify passed:** if `auto_verify_tools` (`swiftlint`, `swiftformat`,
   `swift-format`) matched repo configs in Step 0, file-scoped lint ran on changed `.swift` files
   and all reported violations are fixed.
-- [ ] **Zero drive-by edits:** `git diff` contains ONLY lines required by the approved Spec Gate,
-  respects `.swiftlint.yml` / `.swiftformat`, and creates zero config/memory files in the work
-  repo.
+- [ ] **Surgical Changes (Zero drive-by edits):** every changed line in `git diff` traces directly
+  to the approved Spec Gate, respects `.swiftlint.yml` / `.swiftformat`, and creates zero
+  config/memory files in the work repo.
 
-## 6. Optional Fresh Read-Only Critic (`> ~150` Changed LOC)
+## 6. Isolated `De-Slop / Code-Simplifier` Pass (`> ~50` Changed LOC or Multi-File)
 
-For larger or multi-file changes, spawn **1 fresh read-only Codex child** per
-[the Codex harness](shared/codex-harness.md) (omit model/effort overrides so it inherits the
-active session model and effort; omit `agent_type`):
+To beat **Self-Conditioning** (justifying your own extra checks in the same context window), spawn
+**1 fresh read-only Codex child** per [the Codex harness](shared/codex-harness.md) with zero
+generator reasoning history (omit model/effort overrides so it inherits the active session model
+and effort; omit `agent_type`):
 
 - **Pass only:** exact `git diff` + touched file paths, Phase 0 `Context Packet`, opened Golden
-  Exemplar path(s), loaded `taste-rules.md` excerpt, [version gates](shared/version-gates.md),
-  and this `self-check.md`.
-- **Ask for:** verified violations only, each with `path:L..L` proof and concrete minimal fix,
-  covering Gates 1–5 above (no nitpicks, no suggestions above `ios_min`, no linter duplicates).
-- **Act:** verify each reported item against source, fix genuine catches before Step 5 handoff,
-  and close the finished child.
+  Exemplar path(s), loaded `taste-rules.md` / `gotchas.md` excerpt,
+  [version gates](shared/version-gates.md), and this `self-check.md`.
+- **Simplifier Mandate (Delete & Simplify ONLY):** report ONLY code to **delete, inline, or
+  simplify** (internal speculative `guard`/`if` checks, over-complicated models/wrappers, narration
+  comments, exemplar/MR-rule drift, `ios_min` violations), each with `path:L..L` proof. **Never
+  suggest adding extra defensive checks, abstractions, or out-of-scope features.**
+- **Act:** verify each proposed simplification against source, apply genuine cuts before Step 5
+  handoff, and close the finished child.

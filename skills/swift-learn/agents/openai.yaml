@@ -1,6 +1,6 @@
 interface:
   display_name: "Swift Learn"
-  short_description: "Self-learning personal Swift/SwiftUI/BDUI style & exemplar distiller: learns from git history, manual post-AI edits, and inline notes into out-of-repo local memory"
-  default_prompt: "Use $swift-learn to distill reusable Swift/SwiftUI/BDUI style rules and golden exemplars from my manual edits (or run bootstrap / note / compact) into ~/.codex/swift-craft/<project-slug>/ after my confirmation."
+  short_description: "Самообучаемый дистиллятор стиля, эталонов и MR-блокеров для Swift/SwiftUI/BDUI: bootstrap, from-diff, from-mr, note, compact в локальную память вне репо"
+  default_prompt: "Используй $swift-learn для извлечения утвердительных правил стиля, эталонов и MR-блокеров (from-diff / from-mr / bootstrap / note / compact) в ~/.codex/swift-craft/<project-slug>/ после моего подтверждения."
 policy:
   allow_implicit_invocation: false

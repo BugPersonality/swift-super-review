@@ -12,9 +12,9 @@ linter/formatter configs.**
 
 Before flagging anything in this lens:
 1. **Check local project memory (if `local_memory_path` is active in Phase 0):**
-   - Load **only** the tag sections listed in `loaded_taste_tags` from
-     `~/.codex/swift-craft/<project-slug>/taste-rules.md` (never load unrelated
-     tags blindly).
+   - Load **only** the `taste-rules.md` entries matching `loaded_taste_tags` or
+     `applies_to:` file globs (prioritizing rules tagged `source: MR #...`),
+     plus matching entries in `gotchas.md` (never load unrelated tags blindly).
    - Open the 1–3 matching live Golden Exemplar files listed in
      `matched_exemplars` (from `exemplars.md`) and verify they still exist in the
      repository.
@@ -75,15 +75,10 @@ ViewModel / Presenter / Reducer / Interactor / Mapper / Service:
 - Interactive icon-only buttons/controls lacking an accessibility label (when
   not already supplied by a wrapped `DesignSystem` control).
 
-### 6. Learned Taste Rules & Golden Exemplar Parity (When Local Memory Exists)
+### 6. Learned Taste Rules, MR Blockers & Golden Exemplar Parity (When Local Memory Exists)
 When `~/.codex/swift-craft/<project-slug>/` is active in Phase 0:
-- **Tag-matched `taste-rules.md` enforcement (Level 2 Policy):** flag concrete
-  violations of rules whose canonical tag matches the file under review — for
-  example, `[dto]` rules on Response/DTO files (such as sprawling top-level
-  response structs instead of 1 root `Response` + `private extension` nested
-  submodels), `[bdui-widget]` rules on BDUI widgets, `[swiftui-view]` rules on
-  SwiftUI Views, `[uikit-hybrid]` rules on UIKit/bridge files, `[architecture]`
-  or `[naming]` / `// MARK:` ordering rules.
+- **Tag- & path-matched (`applies_to:`) `taste-rules.md` / `gotchas.md` enforcement (Level 2 Policy):** flag concrete
+  violations of rules whose canonical tag or `applies_to:` glob matches the file under review — prioritizing rules marked `source: MR #...` (proven team MR blockers), plus `[dto]` rules on Response/DTO files (such as sprawling top-level response structs instead of 1 root `Response` + `private extension` nested submodels), `[bdui-widget]` rules on BDUI widgets, `[swiftui-view]` rules on SwiftUI Views, `[uikit-hybrid]` rules on UIKit/bridge files, `[architecture]` or `[naming]` / `// MARK:` ordering rules.
 - **Golden Exemplar comparison:** if a matched live file in `exemplars.md`
   demonstrates a clearer, established structural pattern for the exact same
   zone/artifact type, cite the live exemplar path and lines alongside the diff.

@@ -379,8 +379,52 @@ test("v1.2.0 MR-survival, anti-slop complexity parity, auto-verify harness, and 
     "utf8",
   );
   assert.match(slopLens, /Model & DTO over-complication/i);
-  assert.match(slopLens, /Speculative conditions & guard bloat/i);
+  assert.match(slopLens, /System Boundary Rule/i);
   assert.match(slopLens, /Complexity parity breach/i);
+});
+
+test("v1.3.0 enforces Affirmative Reflex (anti-Pink-Elephant), System Boundary Rule, isolated De-Slop Simplifier, and CMI rule lifecycle", async () => {
+  const memory = await readFile(join(ROOT, "shared", "project-memory.md"), "utf8");
+  assert.match(memory, /Affirmative Reflex/i);
+  assert.match(memory, /Pink Elephant/i);
+  assert.match(memory, /System Boundary Rule/i);
+  assert.match(memory, /CMI Conflict Check/i);
+  assert.match(memory, /added: YYYY-MM/);
+
+  const craftWorkflow = await readFile(join(ROOT, "skills", "swift-craft", "references", "workflow.md"), "utf8");
+  assert.match(craftWorkflow, /System Boundary Rule/i);
+  assert.match(craftWorkflow, /De-Slop \/ Code-Simplifier/i);
+  assert.match(craftWorkflow, /Self-Conditioning/i);
+  assert.match(craftWorkflow, /Senior Sniff Test/i);
+
+  const specGate = await readFile(join(ROOT, "skills", "swift-craft", "references", "spec-gate-template.md"), "utf8");
+  assert.match(specGate, /Допущения \(Think Before Coding\)/);
+
+  const learnRubric = await readFile(
+    join(ROOT, "skills", "swift-learn", "references", "distillation-rubric.md"),
+    "utf8",
+  );
+  assert.match(learnRubric, /Affirmative Reflex/i);
+  assert.match(learnRubric, /CMI Conflict Check/i);
+  assert.match(learnRubric, /Revocation/i);
+  assert.match(learnRubric, /added: YYYY-MM/);
+
+  // Anti–Pink Elephant regression guard: zero // ❌ bad-code lines inside fenced Swift blocks in memory templates/examples
+  for (const rel of [
+    "examples/taste-rules-example.md",
+    "skills/swift-learn/assets/memory-templates.md",
+  ]) {
+    const content = await readFile(join(ROOT, rel), "utf8");
+    const swiftBlocks = [...content.matchAll(/```swift\n([\s\S]*?)```/g)].map((m) => m[1]);
+    assert.ok(swiftBlocks.length > 0, `${rel} should include positive Swift examples`);
+    for (const block of swiftBlocks) {
+      assert.equal(
+        /\/\/\s*❌/.test(block),
+        false,
+        `${rel} must not embed '// ❌' bad-code blocks inside Swift snippets (Pink Elephant rule)`,
+      );
+    }
+  }
 });
 
 test("$swift-profile-init defaults to ~/.codex/swift-craft/ with zero footprint in work repo", async () => {
