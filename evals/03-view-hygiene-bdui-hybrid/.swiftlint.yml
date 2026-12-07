@@ -1,0 +1,7 @@
+included:
+  - Modules
+opt_in_rules:
+  - force_unwrapping
+line_length:
+  warning: 120
+  error: 140

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Swift Defects"
+  short_description: "Глубокий аудит багов, крашей, утечек памяти, Swift Concurrency, жизненного цикла SwiftUI/UIKit и BDUI-декодинга с Target Lock и слепым Challenger"
+  default_prompt: "Используй $swift-defects для глубокого поиска багов, крашей, утечек памяти, гонок конкурентности и ошибок декодинга BDUI в этом Swift/SwiftUI/UIKit диффе или PR."
+policy:
+  allow_implicit_invocation: false

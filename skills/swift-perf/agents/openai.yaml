@@ -1,0 +1,6 @@
+interface:
+  display_name: "Swift Performance"
+  short_description: "Аудит производительности SwiftUI и iOS: каскады перерисовок body, память LazyVStack/List и изображений, @MainActor, SwiftData/CoreData/GRDB и BDUI-декодинг (Amdahl + Target Lock)"
+  default_prompt: "Используй $swift-perf для аудита производительности SwiftUI/iOS (перерисовки, списки, изображения, @MainActor, persistence и BDUI-декодинг) в этом диффе или PR."
+policy:
+  allow_implicit_invocation: false

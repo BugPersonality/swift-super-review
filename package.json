@@ -1,0 +1,16 @@
+{
+  "name": "swift-super-review",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Swift-only, read-only, proof-by-trace code review plugin for OpenAI Codex CLI and Codex App (SwiftUI, UIKit hybrid, BDUI, iOS 15–27).",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "validate": "node scripts/validate.ts",
+    "test": "node --test \"tests/**/*.test.ts\""
+  }
+}

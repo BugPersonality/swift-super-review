@@ -1,0 +1,116 @@
+diff --git a/Modules/BDUI/Core/BDUIContainer.swift b/Modules/BDUI/Core/BDUIContainer.swift
+index 2222222..3333333 100644
+--- a/Modules/BDUI/Core/BDUIContainer.swift
++++ b/Modules/BDUI/Core/BDUIContainer.swift
+@@ -1,19 +1,24 @@
+ import SwiftUI
+ 
+ public struct BDUIContainer<Content: View>: View {
++    private let isFromProfile: Bool
+     private let content: () -> Content
+ 
+-    public init(@ViewBuilder content: @escaping () -> Content) {
++    public init(
++        isFromProfile: Bool = false,
++        @ViewBuilder content: @escaping () -> Content
++    ) {
++        self.isFromProfile = isFromProfile
+         self.content = content
+     }
+ 
+     public var body: some View {
+         ScrollView {
+-            VStack(spacing: 12) {
++            VStack(spacing: isFromProfile ? 20 : 12) {
+                 content()
+             }
+             .padding(.horizontal, 16)
+-            .padding(.top, 12)
++            .padding(.top, isFromProfile ? 24 : 8)
+             .padding(.bottom, 16)
+         }
+         .background(Color(.systemGroupedBackground))
+diff --git a/Modules/Features/Profile/LoyaltyBadgeFormatterProtocol.swift b/Modules/Features/Profile/LoyaltyBadgeFormatterProtocol.swift
+new file mode 100644
+index 0000000..4444444
+--- /dev/null
++++ b/Modules/Features/Profile/LoyaltyBadgeFormatterProtocol.swift
+@@ -0,0 +1,18 @@
++import Foundation
++
++protocol LoyaltyBadgeFormatting {
++    func format(tier: String, points: Int) -> String
++}
++
++final class DefaultLoyaltyBadgeFormatter: LoyaltyBadgeFormatting {
++    func format(tier: String, points: Int) -> String {
++        "Уровень \(tier) · \(points) бонусов"
++    }
++}
++
++enum LoyaltyBadgeFormatterFactory {
++    static func makeDefault() -> any LoyaltyBadgeFormatting {
++        DefaultLoyaltyBadgeFormatter()
++    }
++}
+diff --git a/Modules/Features/Profile/ProfileBonusButton.swift b/Modules/Features/Profile/ProfileBonusButton.swift
+new file mode 100644
+index 0000000..5555555
+--- /dev/null
++++ b/Modules/Features/Profile/ProfileBonusButton.swift
+@@ -0,0 +1,28 @@
++import SwiftUI
++
++struct ProfileBonusButton: View {
++    let title: String
++    let isLoading: Bool
++    let onTap: () -> Void
++
++    var body: some View {
++        Button(action: onTap) {
++            Group {
++                if isLoading {
++                    ProgressView()
++                        .tint(.white)
++                } else {
++                    Text(title)
++                        .font(.headline)
++                        .foregroundStyle(.white)
++                }
++            }
++            .frame(maxWidth: .infinity, minHeight: 48)
++            .background(Color.accentColor)
++            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
++        }
++        .disabled(isLoading)
++    }
++}
+diff --git a/Modules/Features/Profile/ProfileScreenView.swift b/Modules/Features/Profile/ProfileScreenView.swift
+index 6666666..7777777 100644
+--- a/Modules/Features/Profile/ProfileScreenView.swift
++++ b/Modules/Features/Profile/ProfileScreenView.swift
+@@ -1,11 +1,22 @@
+ import BDUICore
+ import SwiftUI
+ 
+ public struct ProfileScreenView: View {
++    @State private var isActivating = false
++    private let formatter: any LoyaltyBadgeFormatting = LoyaltyBadgeFormatterFactory.makeDefault()
++
+     public init() {}
+ 
+     public var body: some View {
+-        BDUIContainer {
+-            Text("Профиль")
++        BDUIContainer(isFromProfile: true) {
++            VStack(alignment: .leading, spacing: 12) {
++                Text(formatter.format(tier: "Gold", points: 1250))
++                    .font(.subheadline)
++
++                ProfileBonusButton(title: "Активировать бонусы", isLoading: isActivating) {
++                    isActivating = true
++                }
++            }
+         }
+     }
+ }

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Swift Tests"
+  short_description: "Аудит XCTest и Swift Testing: AI-тесты «для галочки», мутационная стойкость проверок, флаки async/concurrency и ограничения iOS (без Exit Tests на iOS)"
+  default_prompt: "Используй $swift-tests для аудита качества тестов (XCTest / Swift Testing), поиска тестов «для галочки», слабых проверок и async-флаков в этом Swift/iOS диффе или PR."
+policy:
+  allow_implicit_invocation: false

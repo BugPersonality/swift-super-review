@@ -1,0 +1,21 @@
+{
+  "name": "swift-super-review",
+  "version": "1.0.0",
+  "interface": {
+    "displayName": "Swift Super Review"
+  },
+  "plugins": [
+    {
+      "name": "swift-super-review",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

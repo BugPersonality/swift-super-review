@@ -1,0 +1,93 @@
+diff --git a/Modules/BDUI/Widgets/PromoOfferWidgetView.swift b/Modules/BDUI/Widgets/PromoOfferWidgetView.swift
+new file mode 100644
+index 0000000..8888888
+--- /dev/null
++++ b/Modules/BDUI/Widgets/PromoOfferWidgetView.swift
+@@ -0,0 +1,39 @@
++import SwiftUI
++
++public struct PromoOfferWidgetModel: Identifiable, Equatable {
++    public let id: String
++    public let title: String
++    public let basePrice: Double
++    public let discountPercent: Int
++    public let screenContext: String
++    public let actionId: String
++}
++
++public struct PromoOfferWidgetView: View {
++    private let model: PromoOfferWidgetModel
++    private let onAction: (String) -> Void
++
++    public init(model: PromoOfferWidgetModel, onAction: @escaping (String) -> Void) {
++        self.model = model
++        self.onAction = onAction
++    }
++
++    public var body: some View {
++        let finalPrice = model.basePrice * (1.0 - Double(model.discountPercent) / 100.0)
++        VStack(alignment: .leading, spacing: 6) {
++            Text(model.title).font(.headline)
++            if model.screenContext == "checkout" {
++                Text("Спеццена на чекауте: \(Int(finalPrice.rounded())) ₽")
++                    .font(.subheadline)
++            } else {
++                Text("Итого: \(Int(finalPrice.rounded())) ₽")
++                    .font(.subheadline)
++            }
++            Button("Выбрать") {
++                onAction(model.actionId)
++            }
++        }
++        .padding(12)
++    }
++}
+diff --git a/Modules/Features/Orders/OrderDetailsView.swift b/Modules/Features/Orders/OrderDetailsView.swift
+new file mode 100644
+index 0000000..9999999
+--- /dev/null
++++ b/Modules/Features/Orders/OrderDetailsView.swift
+@@ -0,0 +1,44 @@
++import Foundation
++import SwiftUI
++
++struct OrderDetailsView: View {
++    @ObservedObject var viewModel: OrderDetailsViewModel
++    @State private var mirroredStatus: String = ""
++    @State private var isCancelling = false
++
++    var body: some View {
++        let discounted = viewModel.subtotal * (1.0 - viewModel.vipDiscountPercent / 100.0)
++        let finalAmount = discounted >= 3000 ? discounted : discounted + viewModel.deliveryFee
++        let formatter = NumberFormatter()
++        formatter.numberStyle = .currency
++        formatter.currencyCode = "RUB"
++        formatter.locale = Locale(identifier: "ru_RU")
++        let priceText = formatter.string(from: NSNumber(value: finalAmount)) ?? "\(finalAmount)"
++
++        return VStack(alignment: .leading, spacing: 12) {
++            Text("Заказ \(viewModel.orderId)")
++                .font(.headline)
++            Text("Статус: \(mirroredStatus)")
++                .font(.subheadline)
++            Text("К оплате: \(priceText)")
++                .font(.title3)
++
++            Button("Отменить заказ") {
++                isCancelling = true
++                Task {
++                    if let url = URL(string: "https://api.example.com/orders/\(viewModel.orderId)/cancel") {
++                        _ = try? await URLSession.shared.data(from: url)
++                    }
++                    mirroredStatus = "cancelled"
++                    isCancelling = false
++                }
++            }
++            .disabled(isCancelling)
++        }
++        .padding()
++        .onAppear {
++            mirroredStatus = viewModel.status
++        }
++    }
++}
