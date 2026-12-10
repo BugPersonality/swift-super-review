@@ -1,26 +1,24 @@
 # Phase 0: Context, Target Lock & Per-Module Profiling
 
-Run Phase 0 in the Orchestrator (strictly read-only) **before** spawning any Reader or Challenger. Build a compact **Context Packet** and pass it to every child so no specialist guesses deployment targets, business scope, or local module conventions.
+Run Phase 0 in the Orchestrator (strictly read-only) before spawning any child agent. Build a compact **Context Packet** and pass it verbatim to every child so no agent guesses deployment targets, business scope, active memory rules, or unverified dependencies.
 
-## 0.1 Task Scope Contract
-
-Determine what the change is actually supposed to accomplish:
+## 0.1 Task Scope Contract & Unverified Sources
 
 1. **Explicit task context (highest priority):**
-   - If the user attached/linked an FFD file, spec, or requirements text: read it directly.
-   - If the user provided a ticket ID or issue URL (Jira, Linear, YouTrack, GitHub Issue, Notion, etc.) and has an **already-configured read-only MCP server** in Codex: fetch the ticket summary, acceptance criteria, and explicit non-goals using read-only MCP tools only. Never mutate tickets, post comments, or require a plugin-bundled MCP server.
+   - Read any attached FFD, spec, or requirements text directly.
+   - If the user provides a ticket/MR ID or URL and has an already-configured **read-only** MCP server in Codex/FreeHand, fetch summary, acceptance criteria, and non-goals via read-only MCP tools only (never mutate tickets or require a bundled MCP server).
 2. **Fallback (`diff-only`):**
-   - If no FFD, ticket, or requirements are given, mark `task_source: diff-only`.
-   - Do **not** invent business requirements. Judge scope strictly by internal coherence of the diff and explicit user prompt focus.
+   - Without an FFD, ticket, or requirements, mark `source: diff-only` and judge scope strictly by diff coherence and the user's prompt — never invent business requirements.
+3. **Unverified external sources (`unverified_sources`):**
+   - Explicitly list every referenced external source you could not read (e.g., inaccessible Figma designs, external localization/CMS specs, private backend contract docs). Downstream agents must treat claims depending on these sources as unconfirmed rather than proven.
+4. **Git index vs working-tree state (`git_index_status`):**
+   - Run `git status --short` (read-only). If any touched file shows staged-vs-working-tree drift (`MM`, `AM`, or mixed staged/unstaged changes), record the exact inspected diff boundary in `git_index_status` and surface a one-line Russian warning in the final output — never run `git add` silently.
 
-Produce a concise **Task Scope Contract**:
-- `goal`: 1–3 sentences of required behavior.
-- `in_scope`: explicit features, screens, or APIs required.
-- `out_of_scope`: explicit non-goals or untouched areas (especially shared components not mentioned in the task).
+Summarize into `task_scope_contract`: `source`, `goal` (1–3 sentences), `in_scope`, and `out_of_scope` (explicit non-goals, especially untouched shared components).
 
-## 0.2 Universal Build-System & Target Detection (Zero Lock-In)
+## 0.2 Universal Build-System & Target Detection
 
-Never assume a single iOS build tool. Adaptively inspect whichever manifests exist in the repository root and touched module paths:
+Inspect whichever build manifests exist in the repo root and touched module paths:
 
 | Build System | Files to Inspect | What to Extract |
 | :--- | :--- | :--- |
@@ -33,66 +31,62 @@ Never assume a single iOS build tool. Adaptively inspect whichever manifests exi
 
 ### Concurrency Setting States (Mandatory 3-State Distinction)
 
-For `SWIFT_APPROACHABLE_CONCURRENCY` and `SWIFT_DEFAULT_ACTOR_ISOLATION`, distinguish all three states — **never assume defaults**:
+For `SWIFT_APPROACHABLE_CONCURRENCY` and `SWIFT_DEFAULT_ACTOR_ISOLATION`, always distinguish all three states (see [version-gates.md](version-gates.md)):
 - `explicit_on`: explicitly enabled in build settings / `Package.swift` (`YES` or `MainActor` / `.defaultIsolation(MainActor.self)`).
 - `explicit_off`: explicitly disabled (`NO` or `nonisolated`).
-- `unset_inherited`: not set in inspected configs; treat effective isolation conservatively and avoid flagging isolation defaults without proof from target settings.
+- `unset_inherited`: absent from inspected configs; treat effective isolation conservatively and never assert unverified isolation defaults.
 
-If multiple targets have different deployment targets, record the **lowest `ios_min` applicable to each touched module** (if shared across targets, use the lowest consumer `ios_min`). If `ios_min` cannot be determined from any manifest, state `ios_min: unknown (assumed conservative iOS 15)` and mark version-dependent checks accordingly.
+Record the **lowest `ios_min` applicable to each touched module** (for shared modules, the lowest consumer target). If no manifest reveals `ios_min`, set `ios_min: unknown (assumed conservative iOS 15)`.
 
-## 0.3 Per-Module Zone, Local Memory & Style Profiling
+## 0.3 Per-Module Zone, Local Memory & Tool Discovery
 
-A single iOS repository frequently mixes **BDUI**, **Native SwiftUI** (MV / MVVM / TCA / VIPER / custom), and **UIKit hybrid** modules. Never apply one monolithic architecture assumption across the whole repo.
+Resolve architecture, style, and local memory **per touched module/folder** (a single iOS repo often mixes `bdui`, `native-swiftui`, and `uikit-hybrid`):
 
-Resolve style, exemplars, and architecture **per touched module/folder** using strict precedence:
-
-1. **Out-of-repo local project memory (Tier 0 — zero footprint in work repo):**
-   - Resolve `~/.codex/swift-craft/<project-slug>/` deterministically per [project-memory.md](project-memory.md) (`profile.md`, `taste-rules.md`, `exemplars.md`, `components-index.md`, optional `gotchas.md`).
-   - If present, load `profile.md` first, read `components-index.md` for ready `DesignSystem`/`SharedUI`/`BDUI/Core` entries, and apply **tag-selective + path-scoped (`applies_to:`) loading**: load **only** the canonical tag sections or `applies_to:` path matches from `taste-rules.md` (e.g., `[dto]`, `[bdui-widget]`, `[swiftui-view]`, `[uikit-hybrid]`, `[architecture]`, `[reuse]`, `[scope]`, `[naming]`, `[tests]`), matching entries from `gotchas.md`, and the **1–3 matching Golden Exemplars** from `exemplars.md` relevant to the touched/requested files.
-   - If absent, record `local_memory_path: none (zero-config)` and `loaded_taste_tags: []` — never create files automatically during Phase 0.
-2. **Optional in-repo project profile:** `.super-review/profile.md` (explicit team-shared project map, if present; supplements or acts as fallback if out-of-repo `profile.md` is absent).
-3. **Repository architecture & team docs:** `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, or module-local `README.md`.
-4. **Linter & formatter configs:** `.swiftlint.yml`, `.swiftformat`, `.swift-format`, `.editorconfig`.
-   - Record enabled rules (do **not** duplicate linter findings in review) and explicitly disabled rules (do **not** contradict team opt-outs).
-5. **Local sibling evidence (mandatory for every touched module):** inspect header/skeleton + 3–5 recent sibling `.swift` files in the **same module/folder** to confirm:
-   - Zone classification: `bdui` | `native-swiftui` | `uikit-hybrid` | `shared-core` | `tests`
-   - Local pattern: state ownership (`ObservableObject`/`@StateObject` vs `@Observable` vs TCA `Store`), View/ViewModel split, naming, dependency injection, error handling.
-
-### Shared UI, Dependency Checkout & Auto-Verify Discovery
+1. **Out-of-repo local project memory (`~/.codex/swift-craft/<project-slug>/`):**
+   - Run **List-First discovery** per `memory-read-contract.md` (in review skills and `$swift-craft`) or `project-memory.md` (in `$swift-learn` and `$swift-profile-init`), using canonical `git rev-parse --git-common-dir` `SHA-256` disambiguation when multiple matches exist.
+   - When present, load `profile.md` and `components-index.md`, select rules from `taste-rules.md` and `gotchas.md` by **semantic `Scope` (zone + code role)** (honoring legacy `applies_to:` / tags during migration), read their **full untruncated text**, and embed them verbatim as `active_rules_inline`. Match live paths from `exemplars.md` into `matched_exemplars`.
+   - When absent, record `local_memory_path: none (zero-config)`, `loaded_taste_tags: []`, `active_rules_inline: []` — never create files automatically during Phase 0.
+2. **Optional in-repo profile:** `.super-review/profile.md` (supplements or serves as fallback when out-of-repo `profile.md` is absent).
+3. **Repo docs & linters:** `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, module `README.md`, and `.swiftlint.yml`, `.swiftformat`, `.swift-format`, `.editorconfig` (never duplicate enabled linter rules or contradict disabled opt-outs).
+4. **Local sibling evidence:** inspect the closest recent sibling `.swift` files in each touched module/package to confirm zone (`bdui` | `native-swiftui` | `uikit-hybrid` | `shared-core` | `tests`), state ownership, naming, DI, and error handling.
 
 Also record in the Context Packet:
-- **`shared_ui_roots`**: existing shared UI/component directories in the repo (e.g., `DesignSystem`, `CoreUI`, `SharedUI`, `UIComponents`, `Components`, `Shared`, `CommonUI`, `BDUI/Core`, `Extensions`), enriched with verified entries from `components-index.md` if present. Readers use these paths to detect both **reinvented components** and **shared blast radius**.
-- **`dependency_roots`**: read-only local package checkouts when verifying third-party behavior (`.build/checkouts`, `DerivedData/*/SourcePackages/checkouts`, `Pods/`, `Tuist/.build/checkouts`, `Vendor/`). Never treat unresolved guesses about dependencies as facts.
-- **`auto_verify_tools` (Zero Manual Config — for `$swift-craft` Step 4 ONLY; NEVER executed by read-only review skills):** check if fast local CLI linters/formatters matching existing repo configs are installed (`command -v swiftlint` when `.swiftlint.yml` exists, `command -v swiftformat` when `.swiftformat` exists, `command -v swift-format` when `.swift-format` exists). Record detected file-scoped lint commands (e.g., `swiftlint lint -- <changed_files>`) so `$swift-craft` can run automatic Loud Hooks on changed files without manual setup.
+- **`shared_ui_roots`**: reusable UI/BDUI directories (`DesignSystem`, `CoreUI`, `SharedUI`, `UIComponents`, `BDUI/Core`, etc.), enriched from `components-index.md`.
+- **`dependency_roots`**: read-only local package checkouts (`.build/checkouts`, `DerivedData/*/SourcePackages/checkouts`, `Pods/`, `Tuist/.build/checkouts`, `Vendor/`).
+- **`auto_verify_tools` (`$swift-craft` Gate 3 ONLY — never run in read-only review skills):** check locally installed CLI tools matching repo configs (`command -v swiftlint` / `swiftformat` / `swift-format`) so `$swift-craft` can run file-scoped checks on changed files.
 
-## Compact Context Packet Format
+## Context Packet Format
 
-Pass this block verbatim to every Reader and Challenger:
+Pass this block verbatim to every child agent:
 
 ```yaml
 project_profile:
-  build_systems: [spm, tuist] # detected
-  ios_min: "15.0"             # per-module overrides listed below if different
-  xcode_toolchain: "16.x"     # or unknown
-  swift_language_mode: "5"    # "5" | "6" | per-target
+  build_systems: [spm, tuist]
+  ios_min: "15.0"
+  xcode_toolchain: "16.x"
+  swift_language_mode: "5"
   swift_strict_concurrency: "targeted" # minimal | targeted | complete | unknown
   swift_approachable_concurrency: "unset_inherited" # explicit_on | explicit_off | unset_inherited
   swift_default_actor_isolation: "unset_inherited"  # explicit_on(MainActor) | explicit_off(nonisolated) | unset_inherited
   linters: [".swiftlint.yml", ".swiftformat"]
-  auto_verify_tools: ["swiftlint", "swiftformat"] # detected locally for $swift-craft only; never run in read-only review
+  auto_verify_tools: ["swiftlint", "swiftformat"] # $swift-craft only; never run in read-only review
   local_memory_path: "~/.codex/swift-craft/shop-ios-a3f91c" # or "none (zero-config)"
-  loaded_taste_tags: ["[dto]", "[bdui-widget]", "[reuse]", "[scope]"] # tags & applies_to matches for touched files
+  loaded_taste_tags: ["[dto]", "[bdui-widget]", "[reuse]", "[scope]"]
   matched_exemplars: ["Modules/BDUI/Widgets/PromoBanner/PromoBannerWidgetView.swift"]
+  active_rules_inline:
+    - "[bdui-widget] <full untruncated Scope / Rule / Boundary / Anchor text>"
   shared_ui_roots: ["Modules/DesignSystem", "Modules/BDUI/Core"]
   dependency_roots: ["Tuist/.build/checkouts"]
+  unverified_sources: ["Figma (inaccessible)", "backend contract spec (inaccessible)"] # or []
+  git_index_status: "clean" # or "drift: MM Modules/.../File.swift (inspected working tree)"
 zones:
   - path: "Features/Checkout"
     zone: "native-swiftui"
-    pattern: "MVVM + ObservableObject (per 4 siblings)"
+    pattern: "MVVM + ObservableObject"
     ios_min: "15.0"
   - path: "Features/HomeFeed"
     zone: "bdui"
-    pattern: "Server-Driven Widgets + WidgetMapper (per 3 siblings)"
+    pattern: "Server-Driven Widgets + WidgetMapper"
     ios_min: "15.0"
 task_scope_contract:
   source: "mcp:IOS-1422" # or "ffd:docs/spec.md" | "prompt" | "diff-only"

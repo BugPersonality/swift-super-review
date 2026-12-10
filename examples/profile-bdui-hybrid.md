@@ -1,6 +1,6 @@
-# Project Profile (`.super-review/profile.md`) — Пример гибридного iOS 15/16 BDUI + SwiftUI + UIKit проекта
+# Project Profile (`~/.codex/swift-craft/<project-slug>/profile.md`) — Пример гибридного iOS 15/16 BDUI + SwiftUI + UIKit проекта
 
-> **Как использовать:** скопируйте этот файл в `.super-review/profile.md` в корне вашего iOS-репозитория и адаптируйте пути под свой проект — либо сгенерируйте автоматически через `$swift-profile-init`.
+> **Как использовать:** по умолчанию профиль хранится **вне рабочего репозитория** по пути `~/.codex/swift-craft/<project-slug>/profile.md` (генерируется через `$swift-profile-init` или `$swift-learn bootstrap` / `rebuild`). Если нужен общий командный профиль в git, используйте `$swift-profile-init --in-repo` для записи `.super-review/profile.md`.
 
 ## Target & Toolchain (Hard Target Lock)
 - `ios_min`: "15.0" # Источник: Tuist/ProjectDescriptionHelpers/Project+Templates.swift (deploymentTargets: .iOS("15.0")) и Modules/*/Package.swift (.iOS(.v15))
@@ -14,7 +14,7 @@
 - `build_system`: ["Tuist", "SPM"] # Tuist/Package.swift + локальные SPM-пакеты в Modules/
 - `dependency_checkouts`: ["Tuist/.build/checkouts", ".build/checkouts"]
 
-> **Жёсткий Target Lock для ревьюера:** на `ios_min: 15.0` **запрещено** предлагать `@Observable` (iOS 17+), `SwiftData` (iOS 17+), `ScrollPosition` / `.onScrollGeometryChange` / `Tab` API (iOS 18+), Liquid Glass / `Task.immediate` / `@Animatable` (iOS 26+) и макрос `@State` / `.reorderable()` (iOS 27+).
+> **Жёсткий Target Lock:** на `ios_min: 15.0` запрещено предлагать `@Observable` (iOS 17+), `SwiftData` (iOS 17+), `ScrollPosition` / `.onScrollGeometryChange` / `Tab` API (iOS 18+), Liquid Glass / `Task.immediate` / `@Animatable` (iOS 26+) и макрос `@State` / `.reorderable()` (iOS 27+).
 
 ## Architectural Zones (Per-Module Rules)
 
@@ -25,9 +25,10 @@
   - "Modules/Features/PromoLanding/**"
 - `pattern`: "Server-Driven UI (Schema DTO -> WidgetMapper -> Pure Renderer View + ActionDispatcher)"
 - `rules`:
-  - "Неизвестные типы виджетов и экшенов обязаны декодироваться в `.unknown` fallback без падения всего экрана."
-  - "ID виджетов в `ForEach` приходят стабильными с бэкенда (`widget.id`); запрещено подставлять `UUID()` при декодинге или в computed property."
-  - "BDUI-вьюхи — чистые рендереры контракта: бизнес-логика, сетевые вызовы и ветвления `if screenId == ...` внутри виджетов запрещены."
+  - "Неизвестные типы виджетов и экшенов декодируются в `.unknown` fallback без падения всего экрана."
+  - "Разделять корневой инвариант виджета (отсутствие обязательного корневого поля скрывает виджет) и валидность элементов списка (`@LossyArray` + `compactMap` пропускают битый элемент; виджет скрывается только при 0 валидных элементов; `UNKNOWN` дополнительное состояние enum пропускается forward-compatible)."
+  - "ID виджетов в `ForEach` приходят стабильными с бэкенда (`widget.id`); не подставлять `UUID()` при декодинге или в computed property."
+  - "BDUI-вьюхи — чистые рендереры контракта без бизнес-логики, сетевых вызовов и экранных веток `if screenId == ...`."
   - "Декодирование больших BDUI JSON-ответов и маппинг дерева виджетов выполнять вне `@MainActor`."
 
 ### 2. Native SwiftUI (Custom MVVM)
@@ -39,7 +40,7 @@
 - `rules`:
   - "Не навязывать переход на MV или TCA; не предлагать `@Observable` при `ios_min: 15.0/16.0`."
   - "View не держит бизнес-логику, сетевые запросы и тяжёлое форматирование (валюты/даты) в `body`; используется `ViewModel` + `ViewState`."
-  - "Для владения моделью во View — только `@StateObject`, для переданной снаружи — `@ObservedObject`."
+  - "Для владения моделью во View — `@StateObject`, для переданной снаружи — `@ObservedObject`."
 
 ### 3. Legacy UIKit & Hybrid Bridges
 - `paths`:
@@ -49,7 +50,7 @@
 - `pattern`: "UIKit MVC/MVP + Coordinator + UIHostingController bridges"
 - `rules`:
   - "Не предлагать переписывать UIKit-экраны на SwiftUI вне задачи."
-  - "На стыках строго проверять: `addChild`/`didMove(toParent:)` у `UIHostingController`, `weak` у делегатов и `Coordinator`, отсутствие мутации `@Binding` в `updateUIView` и очистку наблюдателей в `dismantleUIView`."
+  - "На стыках проверять: `addChild`/`didMove(toParent:)` у `UIHostingController`, `weak` у делегатов и `Coordinator`, отсутствие мутации `@Binding` в `updateUIView` и очистку наблюдателей в `dismantleUIView`."
   - "Навигация в приложении управляется UIKit `Coordinator` — избегать вложенных `NavigationView`/`NavigationStack` внутри `UINavigationController`."
 
 ## Shared UI Roots & Blast-Radius Protected Paths
@@ -64,8 +65,8 @@
   - "Modules/Core/Networking/**"
   - "Modules/Core/Analytics/**"
 - `shared_change_policy`:
-  - "Перед созданием новой кнопки/лоадера/цвета/модификатора проверять `shared_ui_roots`."
-  - "Правки в `blast_radius_watch` допустимы только если они явно требуются в FFD/тикете; запрещены экранно-специфичные флаги (`isFromCheckout: Bool`) в общих компонентах."
+  - "Перед созданием нового компонента или маппера проверять `shared_ui_roots` — отдельно для Data/Mapper и отдельно для Visual Renderer."
+  - "Правки в `blast_radius_watch` допустимы только если они явно требуются в FFD/тикете; экранно-специфичные флаги (`isFromCheckout: Bool`) в общих компонентах запрещены."
 
 ## Linters, Formatters & Team Docs (Do Not Duplicate)
 - `linters`:

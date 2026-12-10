@@ -1,30 +1,34 @@
 ---
 name: swift-tests
-description: "Глубокий read-only аудит XCTest и Swift Testing: AI-тесты «для галочки», слабые проверки (мутационная стойкость), флаки в async/concurrency-тестах и платформенные ограничения iOS (жёсткий запрет Exit Tests на iOS Simulator/Device)."
+description: "Deep read-only audit of XCTest and Swift Testing suites: false-green AI tests, mutation gaps, async flakiness, and iOS test constraints."
 disable-model-invocation: true
 metadata:
-  version: "1.4.0"
+  version: "2.0.0"
 ---
 
-# Swift Tests Review (`$swift-tests`)
+# Swift Tests
 
-**Цель — отличать тесты, реально защищающие от регрессий, от декоративных «галочек» и генераторов флаков в CI.** Проверяйте тест-файлы и тестовое покрытие изменённого продакшен-кода: доказывайте, какой конкретный баг пройдёт мимо теста незамеченным или какой конкретный механизм вызовет флак в параллельном прогоне.
+Deep, read-only audit of `XCTest` and `Swift Testing` coverage in Swift diffs and PRs. Separate tests that genuinely guard regressions from false-green AI checkbox tests and CI flake generators — proving either the concrete SUT mutation that slips through undetected or the exact async/parallel interleaving that causes flakiness.
 
-Каждое замечание подтверждается **proof-by-trace** (точные строки теста и SUT) и проверяется независимым слепым Challenger-ом.
+## Boundaries & Output Language
 
-## Границы навыка
+- **Strictly read-only during review:** Do not edit code or tests, stage git changes, run `xcodebuild test` / `swift test`, or post PR comments. Runs cleanly zero-config when local memory is absent.
+- **Framework respect & Hard iOS Exit Tests Ban:** Respect the repository's chosen test framework (`XCTest` vs `Swift Testing`; never label `XCUITest`, `XCTMetric` benchmarks, or Objective-C test targets as legacy). Swift Testing Exit Tests (`#expect(processExitsWith:)`) require `posix_spawn` and **do not run on iOS Simulator or physical iOS devices** — never suggest them for iOS test targets, and flag unguarded usages in iOS targets per [version gates](references/shared/version-gates.md).
+- **Mandatory Russian user output (adapted tests sections):** Deliver the final report, questions, caveats, follow-up dialogue, and Batch Inline Learning Footer strictly in **Russian** (keeping Swift APIs, symbols, paths, and code snippets in English) using the dedicated **`$swift-tests` adapted report structure** in [output contract](references/shared/output-contract.md) (false-green tests & iOS Exit Tests blockers, async flakiness & isolation, missing invariants & test conventions, needs confirmation).
+- **Post-review transitions:**
+  - *Simplification pushback:* classify every defensive check as root contract invariant, list element filter, or redundant internal check before recommending removal — preserve root invariants and verify with boundary counterexamples.
+  - *Follow-up edits:* if the user explicitly asks to edit tests or code in a follow-up message in the same chat, switch to `$swift-craft` coding discipline (nearby siblings per target package, sibling sweep across the edit surface, file-scoped linters, honest `Проверено / Не проверено`).
+  - *Confirmed-only memory updates:* when transferable policy corrections arise in follow-up discussion, offer the Russian Batch Inline Learning Footer per [memory read contract](references/shared/memory-read-contract.md); write only inside `~/.codex/swift-craft/<project-slug>/` and only after explicit user confirmation.
 
-- **Строго read-only:** не редактируйте тесты/код, не запускайте `xcodebuild test` / `swift test` и не публикуйте комментарии в PR.
-- **Уважение к выбранному фреймворку:** если в репозитории принят `XCTest`, не требуйте переписывать тесты на `Swift Testing` (и не помечайте `XCUITest`, `XCTMetric`-бенчмарки и ObjC-тесты как legacy).
-- **Жёсткий iOS-запрет на Exit Tests:** Swift Testing Exit Tests (`#expect(processExitsWith:)`) **НЕ работают на iOS Simulator и физических iOS-устройствах** (требуют `posix_spawn`, только macOS/Linux/Windows/BSD). Запрещено требовать их в iOS test targets!
-- **Hard Target Lock:** соблюдайте `ios_min`, версию Swift/Xcode и стек тестирования (например, наличие `swift-clocks` / `swift-snapshot-testing`) из Phase 0 и [матрицы версий](references/shared/version-gates.md).
-- **Язык ответа по умолчанию:** русский (если пользователь явно не ведёт диалог на другом языке).
+## Run
 
-## Запуск
+If asked for usage help, explain concisely in Russian and stop; if no target is given, ask only for the target.
 
-1. Если пользователь запросил справку — кратко объясните область проверки и остановитесь. Если не определена цель (дифф, PR, тест-таргет или файлы) — уточните только её.
-2. Выполните Phase 0 по [профилированию проекта](references/shared/phase0-profile.md) и [матрице версий](references/shared/version-gates.md), зафиксировав используемый тест-фреймворк (`XCTest` / `Swift Testing` / смешанный), наличие DI/snapshot-библиотек и версию Swift/Xcode.
-3. Проведите аудит по [workflow](references/workflow.md) через [Codex-оркестрацию](references/shared/codex-harness.md) (модель наследуется от сессии).
-4. Каждому Reader выдайте одну линзу (или пару на малом диффе), пакет Phase 0 и [шаблон находки](references/shared/finding-template.md).
-5. Все непустые кандидаты прогоните через независимый слепой Challenger по [протоколу Challenger](references/shared/challenger-core.md) — **без рассуждений Reader-а**.
-6. Выпустите финальный отчёт по [контракту вывода](references/shared/output-contract.md). Если сабагенты недоступны, выполните однопроходный аудит и явно отметьте отсутствие независимого Challenger-а.
+Load **only** the active host harness — [Codex harness](references/shared/codex-harness.md) in Codex CLI/App OR [FreeHand harness](references/shared/freehand-harness.md) in FreeHand (never both) — inheriting the session model and reasoning effort unless explicitly overridden. Follow [the workflow](references/workflow.md):
+
+1. Run [Phase 0 profiling](references/shared/phase0-profile.md) with [memory read contract](references/shared/memory-read-contract.md) (List-First discovery + verbatim `active_rules_inline`) and [version gates](references/shared/version-gates.md).
+2. Dispatch fresh-context test readers (reading both test files and corresponding SUT files) using [finding template](references/shared/finding-template.md).
+3. Run a single-shot fresh-context blind challenge via [challenger core](references/shared/challenger-core.md) on every non-empty candidate set.
+4. Verify surviving traces in source and deliver the calibrated Russian report per the `$swift-tests` adapted sections of [output contract](references/shared/output-contract.md).
+
+If isolated subagents cannot run, execute a single-agent pass and disclose `Ограниченный режим (один агент без изолированного Challenger)` in the report.

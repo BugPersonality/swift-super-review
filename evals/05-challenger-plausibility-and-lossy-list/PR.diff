@@ -1,0 +1,284 @@
+diff --git a/Modules/BDUI/Widgets/HelpList/HelpListDTO.swift b/Modules/BDUI/Widgets/HelpList/HelpListDTO.swift
+new file mode 100644
+--- /dev/null
++++ b/Modules/BDUI/Widgets/HelpList/HelpListDTO.swift
+@@ -0,0 +1,51 @@
++import BDUICore
++import Foundation
++
++public enum HelpListBadgeDTO: String, Decodable, Equatable, Sendable {
++    case updated = "UPDATED"
++    case popular = "POPULAR"
++    case unknown = "UNKNOWN"
++
++    public init(from decoder: Decoder) throws {
++        let container = try decoder.singleValueContainer()
++        let raw = (try? container.decode(String.self)) ?? "UNKNOWN"
++        self = HelpListBadgeDTO(rawValue: raw) ?? .unknown
++    }
++}
++
++public struct HelpListItemDTO: Decodable, Equatable, Sendable {
++    public let id: String
++    public let prompt: String
++    public let details: String
++    public let linkTitle: String?
++    public let linkURL: String?
++    public let extraBadge: HelpListBadgeDTO?
++
++    public init(
++        id: String,
++        prompt: String,
++        details: String,
++        linkTitle: String? = nil,
++        linkURL: String? = nil,
++        extraBadge: HelpListBadgeDTO? = nil
++    ) {
++        self.id = id
++        self.prompt = prompt
++        self.details = details
++        self.linkTitle = linkTitle
++        self.linkURL = linkURL
++        self.extraBadge = extraBadge
++    }
++}
++
++public struct HelpListDTO: Decodable, Equatable, Sendable {
++    public let title: String
++    public let topPadding: Int32
++    @LossyArray public var items: [HelpListItemDTO]
++
++    public init(title: String, topPadding: Int32, items: [HelpListItemDTO]) {
++        self.title = title
++        self.topPadding = topPadding
++        self._items = LossyArray(wrappedValue: items)
++    }
++}
+diff --git a/Modules/BDUI/Widgets/HelpList/HelpListWidgetMapper.swift b/Modules/BDUI/Widgets/HelpList/HelpListWidgetMapper.swift
+new file mode 100644
+--- /dev/null
++++ b/Modules/BDUI/Widgets/HelpList/HelpListWidgetMapper.swift
+@@ -0,0 +1,88 @@
++import DesignSystem
++import Foundation
++
++public enum HelpListBadge: Equatable, Sendable {
++    case updated
++    case popular
++}
++
++public struct HelpListLink: Equatable, Sendable {
++    public let title: String
++    public let url: URL
++}
++
++public struct HelpListItemState: Identifiable, Equatable, Sendable {
++    public let id: String
++    public let prompt: String
++    public let details: String
++    public let link: HelpListLink?
++    public let badge: HelpListBadge?
++}
++
++public struct HelpListViewState: Equatable, Sendable {
++    public let title: String
++    public let topSpacing: DSSpacing
++    public let items: [HelpListItemState]
++}
++
++public struct HelpListWidgetMapper {
++    public init() {}
++
++    public func map(_ dto: HelpListDTO) -> HelpListViewState? {
++        // Required root contract invariant: hide the widget when title is empty.
++        let trimmedTitle = dto.title.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !trimmedTitle.isEmpty else { return nil }
++
++        // Lossy per-item filtering: drop invalid individual items, hide widget only when 0 valid items remain.
++        let mappedItems = dto.items.compactMap(mapItem)
++        guard !mappedItems.isEmpty else { return nil }
++
++        // Map proto Int32 topPadding to DesignSystem spacing token instead of raw CGFloat padding.
++        let topSpacing: DSSpacing = dto.topPadding == 0 ? .xs : .m
++
++        return HelpListViewState(
++            title: trimmedTitle,
++            topSpacing: topSpacing,
++            items: mappedItems
++        )
++    }
++
++    private func mapItem(_ dto: HelpListItemDTO) -> HelpListItemState? {
++        let prompt = dto.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
++        let details = dto.details.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !dto.id.isEmpty, !prompt.isEmpty, !details.isEmpty else {
++            return nil
++        }
++
++        let link: HelpListLink?
++        if let rawTitle = dto.linkTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
++           !rawTitle.isEmpty,
++           let rawURL = dto.linkURL?.trimmingCharacters(in: .whitespacesAndNewlines),
++           let url = URL(string: rawURL),
++           url.scheme != nil
++        {
++            link = HelpListLink(title: rawTitle, url: url)
++        } else {
++            link = nil
++        }
++
++        // Forward-compatible extra badge: UNKNOWN degrades cleanly to nil without hiding the item.
++        let badge: HelpListBadge?
++        switch dto.extraBadge {
++        case .updated:
++            badge = .updated
++        case .popular:
++            badge = .popular
++        case .unknown, .none:
++            badge = nil
++        }
++
++        return HelpListItemState(
++            id: dto.id,
++            prompt: prompt,
++            details: details,
++            link: link,
++            badge: badge
++        )
++    }
++}
+diff --git a/Modules/BDUI/Widgets/HelpList/HelpListWidgetView.swift b/Modules/BDUI/Widgets/HelpList/HelpListWidgetView.swift
+new file mode 100644
+--- /dev/null
++++ b/Modules/BDUI/Widgets/HelpList/HelpListWidgetView.swift
+@@ -0,0 +1,68 @@
++import DesignSystem
++import SwiftUI
++
++public struct HelpListWidgetView: View {
++    private let state: HelpListViewState
++    private let onOpenLink: (URL) -> Void
++    @State private var expandedItemIDs: Set<String> = []
++
++    public init(state: HelpListViewState, onOpenLink: @escaping (URL) -> Void) {
++        self.state = state
++        self.onOpenLink = onOpenLink
++    }
++
++    public var body: some View {
++        VStack(alignment: .leading, spacing: DSSpacing.m.rawValue) {
++            Text(state.title)
++                .font(.title3.weight(.semibold))
++
++            ForEach(state.items) { item in
++                VStack(alignment: .leading, spacing: DSSpacing.xs.rawValue) {
++                    Button {
++                        toggle(item.id)
++                    } label: {
++                        HStack {
++                            Text(item.prompt)
++                                .font(.headline)
++                                .foregroundColor(.primary)
++                            Spacer()
++                            if let badge = item.badge {
++                                Text(badge == .updated ? "Обновлено" : "Популярное")
++                                    .font(.caption.weight(.medium))
++                                    .dsPadding(.horizontal, .s)
++                                    .dsPadding(.vertical, .xs)
++                                    .background(Color(.tertiarySystemFill))
++                                    .clipShape(Capsule())
++                            }
++                        }
++                    }
++                    .buttonStyle(.plain)
++
++                    if expandedItemIDs.contains(item.id) {
++                        Text(item.details)
++                            .font(.subheadline)
++                            .foregroundColor(.secondary)
++
++                        if let link = item.link {
++                            Button(link.title) {
++                                onOpenLink(link.url)
++                            }
++                            .font(.subheadline.weight(.medium))
++                        }
++                    }
++                }
++                .dsPadding(.vertical, .s)
++            }
++        }
++        .dsPadding(.top, state.topSpacing)
++        .dsPadding(.horizontal, .m)
++    }
++
++    private func toggle(_ id: String) {
++        if expandedItemIDs.contains(id) {
++            expandedItemIDs.remove(id)
++        } else {
++            expandedItemIDs.insert(id)
++        }
++    }
++}
+diff --git a/Modules/BDUI/Widgets/FeatureGrid/FeatureGridWidgetMapper.swift b/Modules/BDUI/Widgets/FeatureGrid/FeatureGridWidgetMapper.swift
+new file mode 100644
+--- /dev/null
++++ b/Modules/BDUI/Widgets/FeatureGrid/FeatureGridWidgetMapper.swift
+@@ -0,0 +1,57 @@
++import BDUICore
++import Foundation
++
++public struct FeatureTileItemDTO: Decodable, Equatable, Sendable {
++    public let id: String
++    public let title: String
++    public let subtitle: String
++
++    public init(id: String, title: String, subtitle: String) {
++        self.id = id
++        self.title = title
++        self.subtitle = subtitle
++    }
++}
++
++public struct FeatureGridDTO: Decodable, Equatable, Sendable {
++    public let title: String
++    @LossyArray public var tiles: [FeatureTileItemDTO]
++
++    public init(title: String, tiles: [FeatureTileItemDTO]) {
++        self.title = title
++        self._tiles = LossyArray(wrappedValue: tiles)
++    }
++}
++
++public struct FeatureTileState: Identifiable, Equatable, Sendable {
++    public let id: String
++    public let title: String
++    public let subtitle: String
++}
++
++public struct FeatureGridViewState: Equatable, Sendable {
++    public let title: String
++    public let tiles: [FeatureTileState]
++}
++
++public struct FeatureGridWidgetMapper {
++    public init() {}
++
++    public func map(_ dto: FeatureGridDTO) -> FeatureGridViewState? {
++        let title = dto.title.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !title.isEmpty else { return nil }
++
++        let mappedTiles: [FeatureTileState] = dto.tiles.compactMap { tile in
++            let tileTitle = tile.title.trimmingCharacters(in: .whitespacesAndNewlines)
++            guard !tile.id.isEmpty, !tileTitle.isEmpty else { return nil }
++            return FeatureTileState(id: tile.id, title: tileTitle, subtitle: tile.subtitle)
++        }
++
++        // BUG: All-or-nothing count equality hides the entire grid widget if a single tile item is invalid.
++        guard !mappedTiles.isEmpty, mappedTiles.count == dto.tiles.count else {
++            return nil
++        }
++
++        return FeatureGridViewState(title: title, tiles: mappedTiles)
++    }
++}

@@ -1,6 +1,6 @@
 interface:
   display_name: "Swift Design"
-  short_description: "Аудит архитектуры, AI-оверинжиниринга (Deletion Test), велосипедов vs готовых UI-компонентов, blast-radius общих правок и границ модулей в BDUI/SwiftUI/UIKit"
-  default_prompt: "Используй $swift-design для аудита архитектуры, переиспользования компонентов, blast-radius правок общего кода, чистоты View и AI-оверинжиниринга в этом Swift/SwiftUI/UIKit диффе или PR."
+  short_description: "Deep read-only audit of AI over-engineering, split mapper vs renderer reuse, shared blast radius, View boundaries, and module coherence"
+  default_prompt: "Use $swift-design to audit architecture, AI over-engineering, component reuse, shared blast radius, and View/module boundaries in this Swift diff or PR."
 policy:
   allow_implicit_invocation: false

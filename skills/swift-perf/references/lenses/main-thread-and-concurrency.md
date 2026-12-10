@@ -1,31 +1,22 @@
-# Линза: Main Thread & Concurrency Perf (`main-thread-and-concurrency`)
+# Lens: Main Thread & Concurrency Perf (`main-thread-and-concurrency`)
 
-Ищите блокировку `@MainActor`, насыщение главного потока из-за неверной изоляции `async`-функций, инверсии приоритетов и неконтролируемое порождение задач. Перед оценкой сверьте флаги `SWIFT_APPROACHABLE_CONCURRENCY` и `SWIFT_DEFAULT_ACTOR_ISOLATION` из Phase 0!
+Find `@MainActor` stalls, accidental main-actor saturation from Swift Concurrency isolation flags, priority inversions, and unthrottled task storms. Verify 3-state `SWIFT_APPROACHABLE_CONCURRENCY` and `SWIFT_DEFAULT_ACTOR_ISOLATION` from Phase 0 ([version gates](../shared/version-gates.md)) first.
 
-## 1. Блокировка `@MainActor` синхронной работой `[All iOS]`
+## 1. Synchronous `@MainActor` Blocking (`[All iOS]`)
 
-Ловите на `@MainActor` (внутри `@MainActor`-классов, `ViewModel`, `View.body`, `.task`, `UIViewController` или `DispatchQueue.main.async`):
-- **Синхронный дисковый и сетевой I/O:** `Data(contentsOf:)`, `FileManager` рекурсивный обход каталогов, архивация/распаковка, чтение/запись больших кешей.
-- **Тяжёлый CPU на главном потоке:** декодирование/кодирование крупных JSON/BDUI-ответов (сотни КБ / мегабайты), рекурсивный маппинг больших деревьев виджетов, `CryptoKit`/хеширование файлов, сжатие, парсинг Markdown/HTML (`NSAttributedString` с `.html`), компиляция и прогон сложных regex по большим текстам, ресайз/фильтрация изображений.
-- **Синхронные блокировки на main:** `DispatchSemaphore.wait()`, `lock.lock()` вокруг долгой фоновой операции, `DispatchQueue.sync` на занятую фоновую очередь → прямая инверсия приоритетов и watchdog crash (`0x8badf00d`).
+Flag inside `@MainActor` types, ViewModels, `View.body`, `.task`, `UIViewController`, or `DispatchQueue.main.async`:
+- **Synchronous disk/network I/O:** `Data(contentsOf:)`, recursive `FileManager` traversal, archive compression/extraction, or large cache read/write.
+- **Heavy CPU on main thread:** Decoding large JSON/BDUI responses (hundreds of KB+), deep recursive widget tree mapping, `CryptoKit`/file hashing, HTML/Markdown parsing (`NSAttributedString` with `.html`), complex regex compilation/matching on large strings, or image resizing/filtering.
+- **Main-thread blocking primitives:** `DispatchSemaphore.wait()`, locking around long background work, or `DispatchQueue.sync` onto a busy background queue — causes priority inversion and watchdog terminations (`0x8badf00d`).
 
-## 2. Ловушки Swift Concurrency (с учётом флагов Phase 0)
+## 2. Swift Concurrency Traps (Flag-Gated)
 
-1. **`[Swift 6.2+]` Насыщение `@MainActor` при `SWIFT_APPROACHABLE_CONCURRENCY = explicit_on` (`SE-0461`):**
-   - При включённом `NonisolatedNonsendingByDefault` обычная `nonisolated async func parseHeavyPayload(...)` **НЕ уходит с `@MainActor`**, а наследует актёр вызывающего кода!
-   - Если код вызывает такую функцию из `@MainActor` (например, из `.task` или `@MainActor ViewModel`) в расчёте на фон, вся тяжёлая работа остаётся на главном потоке и фризит UI.
-   - **Исправление `[Swift 6.2+]`:** явно пометить функцию `@concurrent` (`@concurrent nonisolated func ... async`) либо перенести работу в выделенный `actor`.
-2. **`[Swift 6.2+]` Неявная изоляция при `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (`SE-0466`):**
-   - В таргетах с дефолтным `MainActor` новые утилиты, парсеры, декодеры и мапперы без явного `nonisolated` / `@concurrent` молча выполняются на главном потоке. Проверяйте все тяжёлые сервисы и хелперы!
-3. **Шторм задач и отсутствие debounce / отмены:**
-   - Запуск нового сетевого запроса или тяжёлого локального поиска на каждое изменение текста (`.onChange(of: query)` / `didSet`) без отмены предыдущего `Task` и без задержки/коалесценции.
-   - Последовательный `for item in items { results.append(await fetch(item)) }` для независимых I/O-запросов там, где оправдан ограниченный параллелизм через `withThrowingTaskGroup` (с ограничением concurrency / батчингом, чтобы не создать сотни одновременных задач).
-4. **Тяжёлый `actor` как бутылочное горлышко:**
-   - Глобальный `actor` совмещает короткие чтения кеша и долгие синхронные CPU-вычисления, блокируя всех ожидающих (включая `@MainActor` UI-запросы).
-5. **Инверсия приоритетов (Priority Inversion):**
-   - Высокоприоритетная UI-задача (`.userInitiated`) ждёт `Task(priority: .background)` / `Task.detached(priority: .utility)` или ресурс, удерживаемый низкоприоритетной очередью.
+1. **`[Swift 6.2+]` `SE-0461` (`SWIFT_APPROACHABLE_CONCURRENCY = explicit_on`):** `nonisolated async` inherits caller isolation (`nonisolated(nonsending)`). Calling heavy CPU/decoding/crypto `nonisolated async` from `@MainActor` stays on the main actor and stalls UI; require `@concurrent` (`@concurrent nonisolated func ... async`) or a dedicated non-main `actor`.
+2. **`[Swift 6.2+]` `SE-0466` (`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`):** New parsers, decoders, and mappers without explicit `nonisolated` / `@concurrent` silently execute on `@MainActor`. Audit every heavy utility added to such targets.
+3. **Task storms & unbounded serial/parallel I/O:** Launching uncancelled network or search tasks on every keystroke (`.onChange(of: query)` / `didSet`) without cancelling the previous `Task` and debouncing; serial `for item in items { await fetch(item) }` for independent I/O where bounded concurrency in `withThrowingTaskGroup` eliminates linear wait without spawning hundreds of simultaneous tasks.
+4. **Actor bottlenecks & priority inversion:** A shared `actor` mixing quick cache reads with long synchronous CPU loops stalls UI callers; high-priority UI tasks (`.userInitiated`) awaiting `.background`/`.utility` tasks or low-priority queues.
 
-## 3. Защита от ложных срабатываний
+## 3. False-Positive Guardrails
 
-- Не требуйте выносить в фон тривиальный `JSONDecoder().decode` крошечного ответа (< нескольких КБ) на редком действии пользователя — накладные расходы hop-а на фон могут быть сопоставимы. Оценивайте размер payload и частоту вызова.
-- Не упоминайте `SE-0461` / `@concurrent` на проектах Swift 5.x / 6.0 / 6.1 или при `SWIFT_APPROACHABLE_CONCURRENCY = explicit_off`!
+- Do not flag moving tiny infrequent `JSONDecoder().decode` calls (< a few KB on a rare tap) off `@MainActor` when hop overhead rivals decode time.
+- Never cite `SE-0461` / `@concurrent` on Swift < 6.2 or when `SWIFT_APPROACHABLE_CONCURRENCY = explicit_off`.

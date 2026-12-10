@@ -1,43 +1,32 @@
-# Линза: Persistence & Decoding (`persistence-and-decoding`)
+# Lens: Persistence & Decoding (`persistence-and-decoding`)
 
-Ищите узкие места производительности в слое хранения данных (`SwiftData`, `CoreData`, `GRDB`/`SQLite`) и при декодировании больших сетевых/BDUI-структур. Строго соблюдайте `ios_min` и реальный стек проекта из Phase 0.
+Find hot-path bottlenecks in persistence (`SwiftData`, `CoreData`, `GRDB`/`SQLite`) and large JSON/BDUI decoding pipelines. Respect `ios_min` and the repository's actual persistence stack from Phase 0 ([version gates](../shared/version-gates.md)).
 
-## 1. SwiftData `[iOS 17+]` (ПРИМЕНЯТЬ ТОЛЬКО ПРИ `ios_min >= 17` И НАЛИЧИИ `SwiftData`)
+## 1. SwiftData (`[iOS 17+]` — Only When `ios_min >= 17` and `SwiftData` Is Used)
 
-1. **Ловушка инициализации `@ModelActor` на `@MainActor` (частый источник фризов):**
-   - Макрос `@ModelActor` генерирует `DefaultSerialModelExecutor(modelContext:)`, который привязывается к текущему контексту исполнения в момент вызова `init(modelContainer:)`.
-   - Создание `let actor = SyncModelActor(modelContainer: container)` прямо на `@MainActor` (в `App.init`, `View.init`, `@MainActor ViewModel`) привязывает «фонового» актёра к главному потоку и вызывает фризы UI при массовых записях/чтениях.
-   - **Исправление:** создавать `@ModelActor` из `Task.detached` или `@concurrent`-фабрики (`[Swift 6.2+]`).
-2. **`save()` внутри цикла:**
-   - Вызов `try modelContext.save()` на каждой итерации импорта/синхронизации вызывает SQLite `fsync` на каждую строку (деградация на 2–3 порядка). Батчируйте сохранения (например, раз в 500–1 000 записей или один раз по завершении батча).
-3. **Неограниченные выборки на главном потоке:**
-   - `@Query` или `FetchDescriptor` без `fetchLimit`, без `#Predicate` (фильтрация всей таблицы уже в памяти Swift!) и без `#Index` (`[iOS 18+]`) по полям фильтрации/сортировки на растущих таблицах.
+1. **`@ModelActor` main-actor binding trap:** `@ModelActor` binds `DefaultSerialModelExecutor(modelContext:)` to the executor active during `init(modelContainer:)`. Constructing `SyncModelActor(modelContainer: container)` directly on `@MainActor` (`App.init`, `View.init`, `@MainActor ViewModel`) pins background database work to main-actor contention — construct inside `Task.detached` or a `@concurrent` factory (`[Swift 6.2+]`).
+2. **`save()` inside loops:** Calling `try modelContext.save()` per imported row triggers per-row SQLite `fsync` stalls (orders-of-magnitude slowdown); batch saves in chunks or once per transaction.
+3. **Unbounded main-actor queries:** `@Query` or `FetchDescriptor` without `fetchLimit` or `#Predicate` (filtering entire tables in Swift memory) or missing `#Index` (`[iOS 18+]` only) on filtered/sorted columns of growing tables.
 
-## 2. CoreData `[All iOS]`
+## 2. CoreData (`[All iOS]`)
 
-1. **Тяжёлые выборки и записи на `viewContext` (`mainQueueConcurrencyType`):**
-   - Массовый импорт/обновление/удаление записей через `viewContext` вместо `container.newBackgroundContext()` / `performBackgroundTask`.
-   - `NSFetchRequest` на больших таблицах без `fetchBatchSize` (обычно 20–50) и без `propertiesToFetch` / `resultType` при чтении только превью-полей.
-2. **N+1 Relationship Faulting:**
-   - Перебор списка `NSManagedObject` в ячейках или цикле с обращением к не предзагруженной связи (`object.items.count`) без `relationshipKeyPathsForPrefetching` → отдельный SQLite-запрос на каждый элемент.
-3. **`context.save()` в цикле:** та же проблема `fsync` на каждую строку.
+- Running bulk imports/updates/deletes on `viewContext` instead of `newBackgroundContext()` / `performBackgroundTask`.
+- Large `NSFetchRequest` lacking `fetchBatchSize` (or `propertiesToFetch` for list previews).
+- **N+1 relationship faulting:** Iterating `NSManagedObject` rows and touching unfaulted relationships (`object.items.count`) without `relationshipKeyPathsForPrefetching`.
+- Calling `context.save()` per iteration instead of batching.
 
-## 3. GRDB / SQLite `[All iOS]`
+## 3. GRDB / SQLite (`[All iOS]`)
 
-1. **Отсутствие транзакционного батчинга:** многократные одиночные `INSERT`/`UPDATE` вне единого `dbQueue.write { db in ... }` / `dbPool.write { db in ... }` (каждая запись — отдельная транзакция + `fsync`).
-2. **Блокирующие чтения на главном потоке:** синхронные тяжёлые `dbQueue.read` / `dbPool.read` на `@MainActor` (в `dbQueue` чтение дополнительно блокируется активной фоновой записью — при тяжёлой конкурентной нагрузке нужен `DatabasePool` в WAL-режиме и асинхронное чтение).
-3. **Полное сканирование таблиц (Full Table Scan):** регулярные `WHERE`/`ORDER BY`/`JOIN` по неиндексированным колонкам растущих таблиц (проверьте миграции схемы).
+- Repeated individual `INSERT`/`UPDATE` statements outside one `dbQueue.write` / `dbPool.write` transaction (`N× fsync`).
+- Heavy synchronous `dbQueue.read` / `dbPool.read` on `@MainActor` (`dbQueue` additionally blocks reads behind concurrent background writes — prefer WAL-mode `DatabasePool` + async reads under write load).
+- Recurring `WHERE`/`ORDER BY`/`JOIN` queries over unindexed columns of growing tables (verify schema migrations).
 
-## 4. Декодирование и маппинг BDUI / JSON `[All iOS]`
+## 4. BDUI / JSON Decoding (`[All iOS]`)
 
-1. **Декодинг и трансформация больших BDUI-деревьев на `@MainActor`:**
-   - Вызов `JSONDecoder().decode(BDUIScreenResponse.self, from: data)` + рекурсивный обход и маппинг десятков/сотен виджетов прямо внутри `@MainActor ViewModel` или `View` при открытии экрана / пагинации.
-   - На `[iOS 15–26]` выносится в фоновый `actor`/сервис (на `[Swift 6.2+]` с `SE-0461` — явно с `@concurrent`).
-2. **Повторное создание `JSONDecoder` / `DateFormatter` внутри циклов декодинга:**
-   - Создание `ISO8601DateFormatter()` или нового `JSONDecoder()` внутри `init(from:)` на каждом элементе массива из N виджетов/строк.
-3. **Лишние проходы сериализации (double decode / `JSONSerialization` → `Data` → `JSONDecoder`):**
-   - Перекодирование поддерева каждого виджета BDUI через `JSONSerialization.data` + новый `JSONDecoder` в цикле там, где достаточно декодировать напрямую через `Decoder` / `KeyedDecodingContainer`.
+- **Large BDUI tree decoding on `@MainActor`:** Decoding and recursively mapping large screen responses inside a `@MainActor ViewModel` or `View` during load/pagination (offload to a background actor/service; under `[Swift 6.2+]` `SE-0461`, mark `@concurrent`).
+- **Per-element formatter/decoder allocation:** Instantiating `ISO8601DateFormatter()` or `JSONDecoder()` inside `init(from:)` for every element of an N-item array.
+- **Double decoding:** Re-serializing widget subtrees via `JSONSerialization.data` + a fresh `JSONDecoder` inside a loop instead of decoding directly via `Decoder` / `KeyedDecodingContainer`.
 
-## 5. Обязательная трассировка
+## 5. Proof Requirement
 
-Укажите: (1) место вызова и поток/актёр исполнения, (2) объём данных/цикл (`N` элементов, размер БД/BDUI-ответа), (3) конкретную операцию I/O или декодинга, (4) минимальное исправление, совместимое с `ios_min` и текущим стеком persistence проекта.
+Cite: (1) callsite and execution actor/thread, (2) data volume/loop scale (`N` items, payload/table size), (3) concrete I/O or decode cost, and (4) minimal fix compatible with `ios_min` and the project's persistence stack.

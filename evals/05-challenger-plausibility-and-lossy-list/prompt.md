@@ -1,0 +1,1 @@
+$swift-review проверь изменения в PR.diff по FFD `docs/ffd-help-list.md` (учти правило отступов из `memory-fixture/taste-rules.md`). Отдели подтверждённые баги от неподтверждённых предположений о payload бэкенда и проверь корректность работы `@LossyArray`.

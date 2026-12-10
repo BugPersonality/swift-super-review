@@ -1,47 +1,53 @@
 # Workflow: `$swift-perf`
 
-Инструкция для оркестратора. Читайте и применяйте совместно с:
-- [Phase 0 — Профилирование проекта](shared/phase0-profile.md)
-- [Версионные гейты iOS/Swift](shared/version-gates.md)
-- [Codex Harness](shared/codex-harness.md) / [FreeHand Harness](shared/freehand-harness.md) (наследование модели)
-- [Слепой 5-линейный Challenger](shared/challenger-core.md)
-- [Шаблон находки](shared/finding-template.md)
-- [Контракт отчёта](shared/output-contract.md)
+Orchestrator playbook. Load **only** the active host harness — [codex-harness.md](shared/codex-harness.md) in Codex CLI/App OR [freehand-harness.md](shared/freehand-harness.md) in FreeHand (never both) — inheriting the session model and reasoning effort unless explicitly overridden. Load each phase's shared reference only when that phase runs.
 
-## 1. Область проверки и Phase 0
+Strip caller-supplied performance guesses or severity hints before briefing readers; preserve only target scope, optional ticket/FFD/spec, language override (default: **Russian**), and explicit model/concurrency overrides.
 
-1. Зафиксируйте ревизию (`HEAD` / `merge-base..HEAD` / PR head) без изменения рабочей копии.
-2. **Ранний выход:** если в области проверки нет `.swift`-файлов, остановитесь и перечислите исключённые файлы.
-3. Выполните Phase 0 (`shared/phase0-profile.md`):
-   - Извлеките `ios_min`, `swift_language_mode`, `SWIFT_APPROACHABLE_CONCURRENCY` (`SE-0461`) и `SWIFT_DEFAULT_ACTOR_ISOLATION` (`SE-0466`) с 3-значным статусом (`explicit_on` / `explicit_off` / `unset_inherited`).
-   - Зафиксируйте стек persistence (`SwiftData`, `CoreData`, `GRDB`/`SQLite`, `Realm`, кэш изображений `Nuke`/`Kingfisher`/`SDWebImage`/`URLCache`) и зоны модулей (BDUI / Native SwiftUI / UIKit).
-   - Сформируйте `Task Scope Contract`, если переданы FFD или задача из MCP.
+## 1. Phase 0 — Context, Memory & Git Index Check
 
-## 2. Подбор линз
+Execute [phase0-profile.md](shared/phase0-profile.md) read-only before launching readers:
 
-Выбирайте все линзы, сигналы которых присутствуют в диффе. Пропущенные линзы и причину пропуска укажите в отчёте.
+1. **Pin revision & check Git index drift:** Resolve `merge-base..head` or local tree + `HEAD` without modifying files. Run `git status --short`; if any scoped file has `MM` or `AM`, record `git_index_status` with the exact reviewed diff boundary and emit a 1-line Russian warning in the final report (never run `git add`).
+2. **Early stop:** If zero `.swift` files are in scope, list excluded files in Russian and stop.
+3. **Build the compact Context Packet:**
+   - **Target Lock & Concurrency Flags:** `ios_min`, Swift mode/toolchain, and 3-state flags (`explicit_on`, `explicit_off`, `unset_inherited`) for `SWIFT_APPROACHABLE_CONCURRENCY` (`SE-0461`) and `SWIFT_DEFAULT_ACTOR_ISOLATION` (`SE-0466`) per [version-gates.md](shared/version-gates.md).
+   - **Local Memory (List-First, untruncated):** Resolve `~/.codex/swift-craft/<project-slug>/` per [memory-read-contract.md](shared/memory-read-contract.md) (worktree-safe; `none (zero-config)` fallback when absent). Load `profile.md`, `components-index.md`, matching `exemplars.md`, and the **full untruncated text** of semantically matched `taste-rules.md` / `gotchas.md` rules verbatim as `active_rules_inline`.
+   - **Runtime Stack, Zones & Unverified Sources:** Record persistence stack (`SwiftData`, `CoreData`, `GRDB`/`SQLite`, `Realm`), image caching libraries (`Nuke`, `Kingfisher`, `SDWebImage`, `URLCache`), module zones (`bdui`, `native-swiftui`, `uikit-hybrid`), `Task Scope Contract` (or `diff-only`), and any inaccessible external specs/metrics in `unverified_sources`.
 
-| Линза | Что проверяет | Когда включать |
-| :--- | :--- | :--- |
-| [swiftui-invalidation](lenses/swiftui-invalidation.md) | Каскады инвалидации `body`, монолитные `ObservableObject`/`@Observable`, частый `@Environment`, тяжёлый `View.init`/`body` (форматтеры, `filter/sorted`), `AnyView`, Liquid Glass overdraw `[iOS 26+]` | Любые SwiftUI `View`, BDUI-рендереры, ViewModel/Store, анимации, таймеры |
-| [scroll-lists-and-images](lenses/scroll-lists-and-images.md) | OOM в `LazyVStack`/`LazyVGrid` vs `List`, `GeometryReader`-циклы, декодинг изображений на main thread, кеширование `AsyncImage`, тяжёлые ячейки BDUI-лент | `ScrollView`, `List`, `LazyVStack`/`LazyVGrid`, `UICollectionView`/`UITableView`, `UIImage`/`Image`/`AsyncImage` |
-| [main-thread-and-concurrency](lenses/main-thread-and-concurrency.md) | Блокировка `@MainActor` (CPU/IO/крипто/regex), `SE-0461` `nonisolated async` без `@concurrent` `[Swift 6.2+]`, инверсии приоритетов, шторм задач без debounce/отмены | `async`/`await`, `@MainActor`, `Task`, Combine, обработка ввода/поиска, сетевые/файловые операции |
-| [persistence-and-decoding](lenses/persistence-and-decoding.md) | Ловушка `@ModelActor` на `@MainActor`, `save()` в циклах, неограниченные `@Query`/`FetchDescriptor`/N+1 faulting, GRDB/SQLite транзакции, BDUI JSON-декодинг на main thread | `SwiftData`, `CoreData`, `GRDB`/`SQLite`, `JSONDecoder`, мапперы BDUI-экранов и кеш |
+Keep orchestrator reads lean; pass paths and the Context Packet to readers.
 
-### Распределение по Reader-ам
+## 2. Lens Routing & Proportional Reader Dispatch
 
-- Стандарт: **1 линза = 1 независимый Reader** со свежим контекстом через `shared/codex-harness.md` (модель наследуется).
-- Малый дифф (≤ 300 строк в одном модуле): допускается пара (`swiftui-invalidation` + `scroll-lists-and-images`, `main-thread-and-concurrency` + `persistence-and-decoding`) с раздельным покрытием.
+Activate every lens whose signals appear in the diff. Record skipped lenses and reasons in the report.
 
-## 3. Протокол Reader → Blind Challenger (Amdahl + Hot-Path + Target Lock)
+| Lens | Focus | Activate When |
+| --- | --- | --- |
+| [swiftui-invalidation](lenses/swiftui-invalidation.md) | `body` invalidation cascades, broad `ObservableObject`/`@Observable` fan-out, high-frequency `@Environment`, heavy `View.init`/`body`, `AnyView`, Liquid Glass overdraw `[iOS 26+]` | Any SwiftUI `View`, BDUI renderer, ViewModel/Store, animation, or timer |
+| [scroll-lists-and-images](lenses/scroll-lists-and-images.md) | `LazyVStack`/`LazyVGrid` OOM vs `List`, `GeometryReader` layout loops, main-thread image decoding, `AsyncImage` limits, heavy feed cells | `ScrollView`, `List`, `LazyVStack`/`LazyVGrid`, `UICollectionView`/`UITableView`, `UIImage`/`Image`/`AsyncImage` |
+| [main-thread-and-concurrency](lenses/main-thread-and-concurrency.md) | `@MainActor` CPU/IO stalls, `SE-0461` `nonisolated async` without `@concurrent` `[Swift 6.2+]`, priority inversion, uncancelled task storms | `async`/`await`, `@MainActor`, `Task`, Combine, text/search input, networking/file I/O |
+| [persistence-and-decoding](lenses/persistence-and-decoding.md) | `@ModelActor` main-actor trap, `save()` in loops, unbounded queries / N+1 faulting, GRDB batching, `@MainActor` BDUI/JSON decoding & double decode | `SwiftData`, `CoreData`, `GRDB`/`SQLite`, `JSONDecoder`, BDUI mappers, caches |
 
-1. Каждый Reader обязан доказать для каждого кандидата:
-   - **Горячий путь (частота / масштаб):** почему код исполняется часто (на кадр, на скролл, на каждую ячейку из N, на каждый ввод символа) или блокирует главный поток заметно (> 8–16 мс на кадр / риск Jetsam OOM).
-   - **Механизм деградации:** точная цитата строк, сложность (`O(N²)`, `O(N log N)` на каждый тик, `48 МБ` несжатого RGBA, `N` вызовов `fsync`).
-   - **Совместимость с `ios_min`:** исправление строго работает на `ios_min` проекта.
-2. Оркестратор очищает кандидаты от рассуждений Reader-а и отправляет их в **слепой 5-линейный Challenger** (`shared/challenger-core.md`).
-3. Challenger обязан отклонить (`falls`) любую находку, если:
-   - горячий путь или масштаб не доказаны (нарушение закона Амдала / холодный путь);
-   - предложено решение с API выше `ios_min` или несовместимым флагом Swift;
-   - рекомендация — карго-культ (`Equatable` на все View, `InlineArray` в обычном UI) или риск сломать корректность ради мнимой скорости.
-4. Перепроверьте `HEAD` и статус изменённых файлов, затем выпустите итоговый отчёт на русском по `shared/output-contract.md`. Где уместно, добавьте краткую подсказку по верификации в Instruments (SwiftUI Update Groups / Cause & Effect Graph `[Xcode 26+]`, Time Profiler, Allocations).
+### Proportional Reader Dispatch
+
+- **Default:** 1 lens per fresh-context reader.
+- **Slot limits:** Batch readers in waves rather than silently collapsing lenses on multi-module or non-trivial diffs.
+- **Small single-module exception:** Pairing (`swiftui-invalidation` + `scroll-lists-and-images`, `main-thread-and-concurrency` + `persistence-and-decoding`) is permitted only on small single-module diffs; report coverage per lens separately and disclose the grouping explicitly in the final report.
+
+Give each fresh reader only: pinned revision, diff (including removed lines), full `Context Packet` (with verbatim `active_rules_inline` and `unverified_sources`), assigned lens(es), [version-gates.md](shared/version-gates.md), [memory-read-contract.md](shared/memory-read-contract.md), [finding-template.md](shared/finding-template.md), and binary `Done when` criteria requiring hot-path frequency/scale proof.
+
+## 3. Merge & Single-Shot Blind Challenger (Amdahl + Hot-Path + Target Lock)
+
+1. Deduplicate overlapping root causes while preserving distinct traces. Drop or complete partial traces directly from source before challenging.
+2. For any non-empty candidate set, dispatch **one immutable single-shot** fresh-context Blind Challenger per [challenger-core.md](shared/challenger-core.md) (never trickle follow-up prompts), stripping Reader narrative reasoning and confidence per [finding-template.md](shared/finding-template.md).
+3. Pass structured Candidate Blocks, file pointers, full `Context Packet` (including verbatim `active_rules_inline` and `unverified_sources`), [version-gates.md](shared/version-gates.md), and [memory-read-contract.md](shared/memory-read-contract.md).
+4. Require the mandatory 1-line `Audited inputs:` self-audit header (`candidates=[...]`, `memory_rules_read=[...]`, `specs_read=[...]`, `dispatch=single-shot`). Challenger rejects (`falls`) any candidate with unproven hot-path scale (Amdahl violation), an API above `ios_min` / incompatible Swift flag, Fix Sketch violating `active_rules_inline`, or cargo-cult micro-optimization risking correctness (short-circuiting on first decisive `falls`).
+
+## 4. Decide, Report & Post-Review Guardrails
+
+1. Walk surviving traces in source; re-check `HEAD` and `git status --short` for mid-review drift.
+2. Load [output-contract.md](shared/output-contract.md) and format the report in **Russian** using the dedicated **`$swift-perf` adapted sections** (bottlenecks/freezes, SwiftUI invalidation/lists/media, persistence/decoding/allocations, needs Instruments/profiling). Surface `unverified_sources`, `git_index_status` (`MM`/`AM` warning), lens coverage, calibrated confidence, and concise Instruments verification hints (SwiftUI Update Groups / Cause & Effect Graph `[Xcode 26+]`, Time Profiler, Allocations) where helpful.
+3. **Post-review guardrails:**
+   - **Anti-sycophancy simplification guardrail:** Before removing defensive checks after user pushback, classify each check as *(a) root contract invariant*, *(b) list element filter*, or *(c) redundant internal check* — never delete *(a)* alongside *(b)/(c)*, and verify with boundary counterexamples.
+   - **Review → Follow-up Edit transition:** Remain read-only until the user explicitly requests edits in a follow-up turn. On edit transition, switch to `$swift-craft` discipline (inspect closest siblings per target package, preserve root invariants, run sibling sweep across the edit surface, run file-scoped linters, report honest `Проверено / Не проверено`).
+   - **Batch Inline Learning Footer:** When follow-up discussion reveals transferable policy corrections, end with the compact Russian **Batch Inline Learning Footer** per [memory-read-contract.md](shared/memory-read-contract.md) (writes only to `~/.codex/swift-craft/<project-slug>/` and only on user confirmation).

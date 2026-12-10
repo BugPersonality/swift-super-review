@@ -1,38 +1,32 @@
-# Линза: Concurrency & Memory (`concurrency-and-memory`)
+# Lens: Concurrency & Memory (`concurrency-and-memory`)
 
-Ищите гонки данных, утечки памяти, actor reentrancy, поломки кооперативной отмены и ошибки изоляции потоков. Перед любым замечанием сверьте `swift_language_mode`, `SWIFT_STRICT_CONCURRENCY`, `SWIFT_APPROACHABLE_CONCURRENCY` и `SWIFT_DEFAULT_ACTOR_ISOLATION` из Phase 0.
+Find data races, memory leaks, actor reentrancy bugs, broken cooperative cancellation, and actor-isolation failures. Verify `swift_language_mode`, `SWIFT_STRICT_CONCURRENCY`, `SWIFT_APPROACHABLE_CONCURRENCY`, and `SWIFT_DEFAULT_ACTOR_ISOLATION` from Phase 0 ([version gates](../shared/version-gates.md)) before emitting any finding.
 
-## 1. Базовые дефекты `[All Swift / iOS 15+]`
+## 1. Baseline Defects (`[All Swift / iOS 15+]`)
 
-1. **Retain cycles в `Task`, Combine и замыканиях:**
-   - Сохранение `self.task = Task { ... self.update() }` или бесконечный `for await event in stream { self.handle(event) }` с сильным захватом `self` в `class`/ViewModel/Controller без `[weak self]` и без гарантированной внешней отмены (`deinit` никогда не вызовется).
-   - Combine-подписки `.sink { self.x = $0 }` или `.assign(to: \.x, on: self)` (использует сильную ссылку на `self`, в отличие от `.assign(to: &$published)`!) без `[weak self]`.
-   - Циклы удержания через `NotificationCenter.addObserver(forName:using:)`, `Timer.scheduledTimer`, коллбеки делегатов/координаторов, хранимые замыкания сервисов.
-   - Несохранённый `AnyCancellable` (мгновенная отмена подписки до прихода события) или неаккуратная отмена предыдущего `Task` при перезапуске запроса (гонка «старый ответ перезаписал новый»).
-2. **Actor Reentrancy (TOCTOU / cache stampede):**
-   - Проверка условия до `await` и запись/мутация после `await` без перепроверки инварианта (`if cache[k] == nil { cache[k] = await fetch(k) }`, проверка баланса/лимита/флага `isLoading` через `await`).
-   - Между `await` другой вызов может войти в актёр, пробить проверку и породить дублирующийся сетевой запрос, двойное списание или перезапись актуального состояния устаревшим.
-3. **Сломанная кооперативная отмена:**
-   - Проглатывание `CancellationError` в широком `catch { state = .error(error) }` или `try?`: экран показывает ложный алерт об ошибке при быстром закрытии или перезапуске `.task(id:)`, либо фоновая операция продолжает мутировать состояние после отмены.
-   - Длинные синхронные циклы внутри `async`-функции без `Task.isCancelled` / `try Task.checkCancellation()`.
-4. **Небезопасный обход Data-Race Safety:**
-   - `@unchecked Sendable` или `nonisolated(unsafe)` на типе/переменной с мутабельным состоянием **без** подтверждённого в коде примитива синхронизации (`NSLock`, `OSAllocatedUnfairLock`, `Mutex` `[iOS 18+]`, serial `DispatchQueue`) и без защищённого инварианта.
-   - Злоупотребление `Task.detached`: теряет изоляцию, приоритет, task-locals и структурированную отмену — отмечайте, когда это приводит к утечке выполнения после закрытия экрана или гонке со связанным состоянием.
-5. **Нарушение `@MainActor` / главного потока:**
-   - Мутация `@Published` свойств (подписанных в SwiftUI), `UIView`/`UIViewController` или `CALayer` из фоновой очереди `DispatchQueue.global`, completion-хендлера `URLSession` или `nonisolated` контекста без переключения на `@MainActor` / `DispatchQueue.main`.
-   - Потенциальный дедлок `DispatchQueue.main.sync` или рекурсивного `sync` на одной serial-очереди.
+1. **Retain cycles & dead subscriptions:**
+   - Stored `self.task = Task { ... self.update() }` or infinite `for await` loops strongly capturing `self` in a reference type without `[weak self]` or guaranteed external cancellation (`deinit` never runs).
+   - Combine `.sink { self.x = $0 }` or `.assign(to: \.x, on: self)` (strongly retains `self`, unlike `.assign(to: &$published)`) without `[weak self]`, or an unstored `AnyCancellable` cancelling immediately.
+   - Strong `self` capture in `NotificationCenter.addObserver(forName:using:)`, `Timer.scheduledTimer`, stored callbacks, or missing cancellation of a superseded `Task` (stale response overwriting newer state).
+2. **Actor reentrancy (TOCTOU / cache stampede):**
+   - Checking an invariant before `await` (`if cache[k] == nil`, balance/limit check, `isLoading`) and mutating after `await` without re-validating or coalescing in-flight `Task` handles — interleaving callers bypass the guard, duplicate requests, or overwrite fresher state.
+3. **Broken cooperative cancellation:**
+   - Swallowing `CancellationError` in a broad `catch { state = .error(error) }` or `try?` — fast dismissals or `.task(id:)` restarts flash false error alerts or commit cancelled work.
+   - Heavy synchronous loops inside `async` functions lacking `Task.isCancelled` / `try Task.checkCancellation()`.
+4. **Unsafe data-race bypass & main-actor violations:**
+   - `@unchecked Sendable` or `nonisolated(unsafe)` on mutable state without a verified synchronization primitive (`NSLock`, `OSAllocatedUnfairLock`, `Mutex` `[iOS 18+]`, serial `DispatchQueue`) and protected invariant.
+   - `Task.detached` dropping actor isolation, priority, task-locals, and structured cancellation when it causes leaked execution or state races after screen dismissal.
+   - Mutating `@Published` UI state, `UIView`, `UIViewController`, or `CALayer` off `@MainActor`; `DispatchQueue.main.sync` or recursive `sync` on a serial queue causing deadlocks.
 
-## 2. Версионно-гейтированные проверки (СТРОГО ПО ФЛАГАМ ИЗ PHASE 0!)
+## 2. Version-Gated Checks (Verify Phase 0 Flags First!)
 
-- **`[Swift 6.2+]` Раздельный учёт `SWIFT_APPROACHABLE_CONCURRENCY` и `SWIFT_DEFAULT_ACTOR_ISOLATION`:**
-  - Если `SWIFT_APPROACHABLE_CONCURRENCY = explicit_on` (включает `SE-0461` `NonisolatedNonsendingByDefault`): обычная `nonisolated async func` **наследует актёр вызывающего кода** и **остаётся на `@MainActor`**. Вызов тяжёлого парсинга/декодинга/криптографии в `nonisolated async func` с `@MainActor` в расчёте на «фоновый поток» без `@concurrent` — реальный дефект (насыщение main-actor).
-  - Если `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`: **НЕ жалуйтесь** на отсутствие явного `@MainActor` у ViewModel/View; вместо этого проверяйте тяжёлый CPU/IO-код без явного выхода с `MainActor`.
-  - Если статус флагов `unset_inherited`: проверяйте по контексту таргета и не выдумывайте ошибки `SE-0461` на проектах Swift 5.x / 6.0 / 6.1!
-- **`[Swift 6.2+ / iOS 26+]` `Task.immediate` (`SE-0472`):**
-  - Код до первого `await` выполняется синхронно на актёре вызывающего — ловите неожиданную синхронную реентерабельность (мутация состояния внутри `init`/коллбека до возврата управления).
-- **`[Swift 6.4+]` `async defer` (`SE-0493`):**
-  - Асинхронная очистка ресурса через fire-and-forget `defer { Task { await close() } }`, которая не гарантирует завершение до выхода из функции и допускает гонку при повторном открытии ресурса (когда доступен `defer { await close() }`).
+- **`[Swift 6.2+]` Independent `SWIFT_APPROACHABLE_CONCURRENCY` (`SE-0461`) & `SWIFT_DEFAULT_ACTOR_ISOLATION` (`SE-0466`):**
+  - When `SWIFT_APPROACHABLE_CONCURRENCY = explicit_on`, `nonisolated async` inherits caller isolation (`nonisolated(nonsending)`): calling heavy CPU/decoding/crypto `nonisolated async` from `@MainActor` without `@concurrent` saturates the main actor.
+  - When `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, do not flag missing `@MainActor` on Views/ViewModels; instead verify heavy CPU/IO services opt out explicitly (`nonisolated` / `@concurrent`).
+  - When flags are `unset_inherited` or Swift < 6.2, never invent `SE-0461` findings.
+- **`[Swift 6.2+ / iOS 26+]` `Task.immediate` (`SE-0472`):** Code before the first `await` executes synchronously on the caller's actor — catch unintended synchronous reentrancy mutating state before the caller finishes setup.
+- **`[Swift 6.4+]` `async defer` (`SE-0493`):** Flag fire-and-forget `defer { Task { await close() } }` where teardown ordering races with subsequent re-opening and `defer { await close() }` is available.
 
-## 3. Обязательная трассировка
+## 3. Proof Requirement
 
-Для каждой находки процитируйте: (1) точку создания задачи/подписки/актёра, (2) конкретный путь утечки, гонки или пересечения границы `await`, (3) наблюдаемый отказ (краш, утечка экрана, двойная мутация, ложная ошибка UI).
+Quote: (1) creation site of the task/subscription/actor, (2) concrete leak, interleaving, or `await`-boundary trace, and (3) observable failure (crash, leaked controller, double mutation, false UI error).

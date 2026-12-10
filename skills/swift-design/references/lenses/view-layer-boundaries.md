@@ -1,29 +1,28 @@
-# Линза: View Layer Boundaries (`view-layer-boundaries`)
+# Lens: View Layer Boundaries (`view-layer-boundaries`)
 
-Ищите загрязнение слоя отображения (`SwiftUI View`, BDUI-рендереров и UIKit `UIView`): бизнес-логику, доменные решения, форматирование/маппинг данных, дублирующее состояние и хаотичное разбиение методов внутри `View`.
+Catch polluted presentation layers (`SwiftUI View`, BDUI renderers, UIKit `UIView`): leaked business logic, inline data formatting/mapping, duplicated state, incoherent decomposition, and deviations from active semantic memory rules.
 
-**Главный принцип калибровки:** прежде чем выставлять замечание, прочитайте **3–5 свежих соседних файлов того же модуля** и правила из `.super-review/profile.md` / `AGENTS.md`. Оценивайте View строго относительно границ, принятых в этой зоне!
+**Calibration first:** Enforce `active_rules_inline` and matched live `exemplars.md` from [memory read contract](../shared/memory-read-contract.md) (prioritizing `source: MR #...` rules; generic proto `int32`/`Int` never overrides DesignSystem token rules), and inspect closest recent sibling files in the touched module plus active linter configs.
 
-## 1. Бизнес-логика и доменные решения внутри `View`
+## 1. Business Logic, Formatting & Dependency Propagation Inside `View`
 
-- Прямые сетевые вызовы, работа с репозиториями/БД, бизнес-расчёты (скидки, комиссии, права доступа, feature-флаги, валидация сложных доменных правил) или сложный маппинг DTO → UI-модель прямо в `body`, `init` или замыканиях кнопок `View`, когда в соседних экранах модуля это живёт в `ViewModel` / `Store` / `Reducer` / `Presenter` / `Mapper`.
-- В **BDUI-зоне:** BDUI-вьюха должна оставаться чистым рендерером серверного контракта (и пробросом action-событий в обработчик). Встраивание экранной бизнес-логики, ветвлений `if screenId == "checkout"` или хардкод текстов/правил в BDUI-виджет — серьёзный дефект границ.
-- Тяжёлое форматирование строк, дат, валют, склонений и сборка сложных атрибутированных текстов инлайн внутри `body`, если в модуле принят отдельный view-state/formatter слой.
+- Direct networking, persistence reads/writes, domain math (discounts, eligibility, permissions, feature-flag rules), or complex DTO → UI mapping inside `body`, `init`, or button closures when sibling screens isolate them in `ViewModel` / `Store` / `Reducer` / `Presenter` / `Mapper`.
+- **BDUI renderer boundary:** BDUI views render mapped `ViewState` and emit typed actions. Flag screen-specific business branching (`if screenId == "checkout"`), hardcoded rules, or `static`/ad-hoc renderer instantiation inside a `View` when sibling `ViewState`s pass pipeline renderers from parent ViewModels.
+- Inline date, currency, pluralization, or complex attributed-string assembly inside `body` when siblings format display strings in a ViewModel/Mapper/Formatter layer.
 
-## 2. Лишние переменные и дублирование состояния во `View`
+## 2. State Pollution & Duplicate Source of Truth
 
-- Дублирование источника истины (Single Source of Truth): копирование данных из `ViewModel`/`Store`/BDUI-модели в локальные `@State` переменные с ручной синхронизацией через `.onChange` / `.onAppear` (порождает рассинхрон и лишние перерисовки).
-- Вычисляемые производные поля, хранимые как мутабельный `@State` вместо `let` / computed property или поля в `ViewState`.
-- Раздутый список несвязанных `@State`-флагов (`isLoading`, `isError`, `showEmpty`, `showAlert`, `showRetry`, `isSubmitting`), способных принимать противоречивые комбинации там, где в модуле принято enum-состояние (или объединение в локальную структуру).
+- Copying `ViewModel`/`Store`/BDUI fields into local `@State` and manually syncing via `.onChange` / `.onAppear` (creates desync bugs and extra render passes).
+- Storing derived values as mutable `@State` instead of `let` / computed properties / `ViewState` fields, or scattering mutually exclusive screen states across contradictory `@State` booleans (`isLoading`, `isError`, `showEmpty`, `showRetry`) where siblings use a single enum state.
 
-## 3. Декомпозиция `body` и структура методов
+## 3. Decomposition Parity
 
-- **Монолитный `body`:** глубокая вложенность (5+ уровней), смешивающая раскладку экрана, логику ветвлений, обработку событий и стили, когда соседние файлы модуля аккуратно делят экран на именованные subview / `@ViewBuilder`-секции.
-- **Обратная крайность — хаотичное дробление AI:** нарезка простого экрана на десяток однострочных `private func makeTitle() -> some View` / `private var spacerView: some View`, разрывающих чтение без смысловой границы, либо передача 7–10 параметров в приватный метод вместо небольшой `private struct` subview (что заодно помогает SwiftUI ограничивать инвалидацию).
-- Несогласованный порядок секций и видимости внутри файла, противоречащий явным правилам модуля (если это не покрыто `SwiftLint`/`SwiftFormat`).
+- **Monolithic `body`:** Deep nesting interleaving layout, domain conditionals, modals, and event handlers where sibling views separate named subviews or `@ViewBuilder` sections.
+- **Fragmented micro-helper sprawl:** Splitting simple layouts into a maze of trivial `makeTitle()` / `spacerView` helpers or passing 7+ parameters to a private method instead of a compact `private struct` subview (which also bounds SwiftUI invalidation).
 
-## 4. Что НЕ считать замечанием
+## 4. Non-Defects (Skip)
 
-- Форматирование, пробелы, длина строки и сортировка импортов — если в проекте настроен `SwiftFormat` / `swift-format` / `SwiftLint`, AI-ревьюер молчит по их правилам.
-- Локальный UI-only `@State` (фокус поля, раскрытие аккордеона, анимация нажатия, локальный скролл) — это нормальное состояние View даже в строгом MVVM/TCA.
-- Прямой вызов `@Observable`-сервиса из `View` в модуле, который **намеренно** использует архитектуру MV (подтверждено профилем или соседними файлами).
+- Formatting, whitespace, line length, and import sorting owned by configured `SwiftFormat` / `swift-format` / `SwiftLint`.
+- Ephemeral UI-only `@State` (focus, accordion expansion, press animation, local scroll state) even in strict MVVM/TCA modules.
+- Direct calls to `@Observable` services inside `View` in a module confirmed to use MV architecture.
+- Suggestions violating `ios_min` in [version gates](../shared/version-gates.md).

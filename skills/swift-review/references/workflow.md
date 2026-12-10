@@ -1,166 +1,79 @@
-# Workflow
+# Workflow: `$swift-review`
 
-For the orchestrator. Follow [the Codex harness](shared/codex-harness.md) in
-Codex CLI/App, or [the FreeHand harness](shared/freehand-harness.md) when
-running inside Microsoft FreeHand (headless `freehand -p` fan-out + Read-Only
-`git status` guard), inheriting the active session model and effort unless
-explicitly overridden by the user.
+Orchestrator playbook. Load **only** the active host harness — [codex-harness.md](shared/codex-harness.md) in Codex CLI/App OR [freehand-harness.md](shared/freehand-harness.md) in FreeHand (never both) — inheriting the session model and reasoning effort unless explicitly overridden. Load each phase's shared reference only when that phase runs.
 
-Extract from the user prompt only: review target, optional ticket ID/URL,
-optional FFD/spec path or requirements text, optional `focus:` filter, optional
-report language override (default: **Russian**), and explicit model/concurrency
-overrides. Strip any caller-supplied suspected bugs, severity guesses, or
-verdict hints before briefing readers (mention them only in the final report).
+Extract from the prompt only: review target, optional ticket/FFD/spec, optional `focus:` filter, optional output language override (default: **Russian**), and explicit model/concurrency overrides. Strip caller-supplied bug guesses, severity hints, or verdicts before briefing readers.
 
-## 1. Phase 0 — Context & Profiling
+## 1. Phase 0 — Context, Memory & Git Index Check
 
-Execute [Phase 0](shared/phase0-profile.md) read-only before launching readers:
+Execute [phase0-profile.md](shared/phase0-profile.md) read-only before launching readers:
 
-1. **Pin source revision:** Resolve PR/branch diff (`merge-base (D) -> head (H)`)
-   or local working tree + `HEAD` without checking out branches or modifying
-   files. Record exact changed `.swift` files and line counts.
-2. **Early stop:** If zero `.swift` files are in scope, list excluded files and
-   stop without launching readers.
+1. **Pin revision & check Git index drift:** Resolve the PR/branch diff (`merge-base..head`) or local tree + `HEAD` without modifying files. Run `git status --short`; if any scoped file has `MM` or `AM`, record `git_index_status` with the exact reviewed diff boundary so the final report warns in 1 Russian line that the staged index lags behind the working tree (never run `git add`).
+2. **Early stop:** If zero `.swift` files are in scope, list excluded files in Russian and stop without spawning readers.
 3. **Build the compact Context Packet:**
-   - **`Project Profile`**: `ios_min` (Hard Target Lock per
-     [version gates](shared/version-gates.md)), Swift language mode/toolchain,
-     Xcode version (if detectable), independent flags
-     `SWIFT_APPROACHABLE_CONCURRENCY` and `SWIFT_DEFAULT_ACTOR_ISOLATION`,
-     active linter/formatter configs (`.swiftlint.yml`, `.swiftformat`,
-     `swift-format`), test framework (`XCTest` / `Swift Testing` / mixed), and
-     zero-footprint [local project memory](shared/project-memory.md) resolution
-     (`local_memory_path`, `loaded_taste_tags`, `matched_exemplars`).
-     - If `~/.codex/swift-craft/<project-slug>/` exists, load `profile.md`,
-       `components-index.md`, **only** the `taste-rules.md` tag or `applies_to:`
-       path matches for the touched files (prioritizing `source: MR #...`
-       rules), matching entries from `gotchas.md`, and the 1–3 matching Golden
-       Exemplars from `exemplars.md`. If absent, record
-       `local_memory_path: none (zero-config)` and proceed cleanly with zero
-       setup required.
-   - **`Task Scope Contract`**: read-only fetch of ticket via user's connected
-     MCP server and/or local FFD doc → *in scope* vs *explicitly out of scope*.
-     If neither is provided, mark `mode: diff-only`.
-   - **`Zone Map`**: per touched module/directory, resolve rules in strict
-     priority order (`~/.codex/swift-craft/<project-slug>/{profile.md,taste-rules.md,exemplars.md,components-index.md}`
-     > optional `.super-review/profile.md` > `AGENTS.md`/`ARCHITECTURE.md`
-     > linter configs > 3–5 recent sibling `.swift` files in the same folder)
-     and classify each module into `bdui`, `native-swiftui`, or `uikit-hybrid`
-     (with sibling file paths attached).
-   - **`Shared UI Roots`**: detected shared component/extension paths
-     (`DesignSystem`, `CoreUI`, `SharedUI`, `Components`, `Extensions`,
-     `BDUI/Core`, etc.), enriched with verified entries from
-     `components-index.md` when present.
+   - **Target Lock & Tooling:** `ios_min`, Swift mode/toolchain, 3-state concurrency flags (`SWIFT_APPROACHABLE_CONCURRENCY`, `SWIFT_DEFAULT_ACTOR_ISOLATION`), active linters/formatters, and test framework per [version-gates.md](shared/version-gates.md).
+   - **Local Memory (List-First, untruncated):** Resolve `~/.codex/swift-craft/<project-slug>/` per [memory-read-contract.md](shared/memory-read-contract.md) (worktree-safe; `none (zero-config)` when absent). When present, load `profile.md`, `components-index.md`, matching `exemplars.md` paths, and the **full untruncated text** of `taste-rules.md` / `gotchas.md` entries matched by **semantic `Scope`** (zone + code role), embedding them verbatim as `active_rules_inline`.
+   - **Scope & Unverified Sources:** Build `Task Scope Contract` from ticket/FFD (or mark `diff-only`). Record any inaccessible external inputs (Figma, external contract specs, private backend docs) in `unverified_sources`.
+   - **Zone Map & Shared UI Roots:** Classify each touched module into `bdui`, `native-swiftui`, or `uikit-hybrid` using precedence (`ios_min` > verified memory/docs/linters > closest recent siblings in the same module), attaching sibling paths and detected `Shared UI Roots`.
 
-Keep pre-dispatch reads lean: gather metadata, diff, and file paths without
-reading every scoped/sibling file in full into orchestrator context.
+Keep orchestrator reads lean: gather metadata, diff, and paths without pulling every file into orchestrator context.
 
-## 2. Adaptive Lens & Zone Routing
+## 2. Lens & Zone Routing
 
 ### Lenses
 
-| Lens | Role | Selection Rule |
+| Lens | Focus | Selection |
 | --- | --- | --- |
-| [ai-slop-and-scope](lenses/ai-slop-and-scope.md) | Over-engineering, unrequested scope, Deletion Test | **Core** (always on) |
-| [reuse-and-blast-radius](lenses/reuse-and-blast-radius.md) | Reinvented components vs shared component blast radius | **Core** (always on) |
-| [view-hygiene-and-style](lenses/view-hygiene-and-style.md) | View logic/state clutter & sibling-calibrated module style | **Core** (always on) |
-| [swift-swiftui-defects](lenses/swift-swiftui-defects.md) | Runtime bugs, memory, concurrency, lifecycle, BDUI decoding | **Core** (always on) |
-| [swiftui-perf](lenses/swiftui-perf.md) | Invalidation cascades, lists/images, main thread, persistence | **Conditional**: lists/grids/scroll (`List`, `LazyVStack`, `LazyVGrid`, `ScrollView`), images/media, BDUI renderers, animations/Liquid Glass, SwiftData/CoreData/GRDB/SQLite, or large/complex `View.body`/`init` |
-| [swift-tests](lenses/swift-tests.md) | AI checkbox tests, async flakiness, framework & iOS constraints | **Conditional**: test files changed (`*Tests.swift`, `*Test.swift`, `*Spec.swift`) OR non-trivial new domain/state/parser logic added |
+| [ai-slop-and-scope](lenses/ai-slop-and-scope.md) | Scope creep, over-complication, System Boundary Rule, Deletion Test | **Core** (always on) |
+| [reuse-and-blast-radius](lenses/reuse-and-blast-radius.md) | Split Data/Mapper vs View/Renderer reuse and shared blast radius | **Core** (always on) |
+| [view-hygiene-and-style](lenses/view-hygiene-and-style.md) | View logic/state clutter, semantic taste rules, exemplar & sibling parity | **Core** (always on) |
+| [swift-swiftui-defects](lenses/swift-swiftui-defects.md) | Runtime bugs, memory, concurrency, lifecycle, BDUI boundaries | **Core** (always on) |
+| [swiftui-perf](lenses/swiftui-perf.md) | Hot-path invalidation, lists/images, main thread, persistence/decoding | **Conditional:** lists/scroll (`List`, `LazyVStack`, `LazyVGrid`, `ScrollView`), media/images, BDUI renderers, animations/Liquid Glass, persistence, or heavy `View.init`/`body` |
+| [swift-tests](lenses/swift-tests.md) | False-green tests, async flakiness, framework & iOS constraints | **Conditional:** test files changed OR non-trivial new domain/state/parser logic added |
 
-### Optional `focus:` Override
+### Optional `focus:` Filter
 
-When the user passes `focus:`, keep Phase 0 and Challenger unchanged and route:
+Keep Phase 0 and Blind Challenger unchanged and route:
 - `focus: defects` → `swift-swiftui-defects` (+ `swiftui-perf` if hot-path signals exist)
 - `focus: design` → `ai-slop-and-scope`, `reuse-and-blast-radius`, `view-hygiene-and-style`
-- `focus: perf` → `swiftui-perf` (+ `swift-swiftui-defects` concurrency/state overlap if needed)
+- `focus: perf` → `swiftui-perf` (+ `swift-swiftui-defects` for concurrency/state overlap)
 - `focus: tests` → `swift-tests`
 - `focus: ai-slop` → `ai-slop-and-scope`, `reuse-and-blast-radius`
 
-Always list which conditional lenses were skipped and why.
+Record which conditional lenses were skipped and why.
 
 ### Per-Module Zone Overlays
 
-Attach the matching zone overlay(s) to every reader whose files touch that zone:
+Attach matching zone overlays to every reader touching that zone:
 - BDUI / Server-Driven modules → [zones/bdui.md](zones/bdui.md)
 - Native SwiftUI modules (MV / MVVM / TCA / VIPER / custom) → [zones/native-swiftui.md](zones/native-swiftui.md)
 - UIKit or SwiftUI↔UIKit hybrid modules → [zones/uikit-hybrid.md](zones/uikit-hybrid.md)
 
-### Sizing & Reader Dispatch
+### Proportional Reader Dispatch
 
-- **Tiny diff (`<= 80` changed LOC in one module):** pair the 4 core lenses into
-  2 fresh parallel readers:
-  - Reader A: `ai-slop-and-scope` + `reuse-and-blast-radius`
-  - Reader B: `view-hygiene-and-style` + `swift-swiftui-defects`
-  - Add 1 reader if `swiftui-perf` and/or `swift-tests` triggers.
-  A paired reader must execute each lens's full checklist and report coverage
-  per lens separately.
-- **Normal / large PR (`> 80` changed LOC or multi-module):** 1 lens per fresh
-  parallel reader. Split oversized scopes along vertical feature/module spines
-  (View -> VM/Reducer/Mapper -> Service/Store) so callers and callees stay in
-  one reader's sight.
+- **Default:** 1 lens per fresh-context reader.
+- **Slot limits:** When subagent slots are limited, **batch readers in waves** rather than silently collapsing lenses on multi-module or non-trivial diffs.
+- **Small single-module exception:** Pairing closely related lenses (`ai-slop-and-scope` + `reuse-and-blast-radius`, `view-hygiene-and-style` + `swift-swiftui-defects`) is permitted only on small single-module diffs; the reader must report coverage per lens separately and the final report must explicitly disclose the grouping.
+- **Oversized diffs:** Partition along vertical feature/module spines (`View → VM/Reducer/Mapper → Service/Store`) so callers and callees stay in one reader's view.
 
 ### Reader Brief Contract
 
-Give each reader a fresh context containing only:
-- Pinned revision + exact scoped file list + `D..H` diff (including removed lines).
-- The Phase 0 Context Packet (`Project Profile` with `local_memory_path` /
-  `loaded_taste_tags` / `matched_exemplars`, `Zone Map` with sibling paths,
-  `Task Scope Contract`, `Shared UI Roots`).
-- Paths to its assigned lens(es), matching zone overlay(s),
-  [version gates](shared/version-gates.md),
-  [project memory](shared/project-memory.md), and
-  [finding template](shared/finding-template.md) — plus, when local memory is
-  present, only the matching tag sections from `taste-rules.md`, the 1–3
-  matched `exemplars.md` paths, and `components-index.md` (for reuse/style
-  lenses).
-- Binary `Done when` completion criteria.
+Give each fresh reader only: pinned revision, exact file list and diff (including removed lines), full `Context Packet` (with verbatim `active_rules_inline`, `unverified_sources`, `Zone Map`, `Shared UI Roots`), assigned lens(es) and zone overlay(s), [version-gates.md](shared/version-gates.md), [memory-read-contract.md](shared/memory-read-contract.md), [finding-template.md](shared/finding-template.md), and binary `Done when` criteria. Omit caller guesses and other readers' findings.
 
-Never pass suspected bugs, other readers' outputs, or severity hints.
+## 3. Merge & Single-Shot Blind Challenger
 
-## 3. Merge & Blind Challenger Pass
+1. **Deduplicate & complete traces:** Merge candidates sharing a root cause while preserving distinct traces. Complete any partial trace directly from source or drop it before challenging — never send incomplete traces to Challenger.
+2. **Single-shot Blind Challenger:** Whenever >= 1 candidate exists, dispatch **one immutable single-shot** fresh-context Challenger per [challenger-core.md](shared/challenger-core.md) (never skip; never send follow-up prompt trickles).
+   - Strip Reader narrative reasoning, intent speculation, and confidence per [finding-template.md](shared/finding-template.md).
+   - Provide only structured Candidate Blocks, code pointers, full `Context Packet` (including verbatim `active_rules_inline` and `unverified_sources`), [version-gates.md](shared/version-gates.md), and [memory-read-contract.md](shared/memory-read-contract.md).
+   - Require the mandatory 1-line `Audited inputs:` self-audit header (`candidates=[...]`, `memory_rules_read=[...]`, `specs_read=[...]`, `dispatch=single-shot`). Challenger evaluates all 5 attack lines (External Input Plausibility, Code Trace ≠ Proven Product Requirement, Fix Collateral Damage, real risk vs tradeoff, two-sided memory & target lock checking both Claim and Fix Sketch) and may short-circuit on the first decisive `falls`.
 
-1. **Deduplicate & merge:** Combine candidates sharing the same root cause
-   across readers into one candidate while preserving every distinct trace.
-2. **Verify completeness:** If a reader left an incomplete trace, finish the
-   missing step directly from source before challenging or drop it as unproven.
-   Never ask a challenger to complete a missing trace.
-3. **Mandatory Blind Challenge:** If there is at least 1 candidate, run the
-   independent blind Challenger ([challenger-core.md](shared/challenger-core.md))
-   — **never skip this step on non-empty findings**.
-   - Strip each reader's narrative reasoning, intent speculation, and confidence.
-   - Pass only structured claims, proof traces, code pointers, `Project Profile`
-     (including `local_memory_path` and `loaded_taste_tags`), `Zone Map`,
-     `Task Scope Contract`, [version gates](shared/version-gates.md),
-     [project memory](shared/project-memory.md), and `~/.codex/swift-craft/<project-slug>/`
-     paths when present so Challenger can independently verify Level 2 policy rules.
-   - Challenger audits every candidate against all 5 lines (trace veracity,
-     Hard Target Lock / SDK availability, verified tag-matching `taste-rules.md`
-     vs anti-dogma & module fit, linter/formatter boundary, and scope/deletion
-     proportionality).
+## 4. Decide, Report & Post-Review Guardrails
 
-## 4. Decide, Siblings & Report
-
-1. **Orchestrator decision:** Walk surviving traces in source yourself. Reject
-   any claim whose trace fails, violates `ios_min`, misapplies a `taste-rules.md`
-   tag, contradicts verified project/sibling module conventions, or duplicates
-   active `SwiftLint`/`SwiftFormat` rules.
-2. **Sibling sweep:** For confirmed high-impact defects or shared-component
-   regressions, spot-check immediate sibling call paths in the diff/module so
-   duplicate bugs are reported once with all locations.
-3. **Tree drift check:** For local reviews, re-check `HEAD` and git status; if
-   scoped files changed mid-review, note those files explicitly in the report.
-4. **Deliver report:** Format the final output strictly per
-   [output-contract.md](shared/output-contract.md) in **Russian** (unless the
-   user requested another language). Mark findings backed by `source: MR #...`
-   rules from `taste-rules.md` or `gotchas.md` clearly as high-priority MR
-   blockers. If zero findings survived, report cleanly what was inspected
-   without claiming the code is provably bug-free.
-5. **Follow-Up Inline Compound Hook (Zero-Loss Remarks):** If after the report
-   the user replies with extra review remarks or project conventions (e.g.,
-   «а ещё у нас тут не ставят такой guard», «в этом модуле так не делают»),
-   incorporate their remark AND propose a concise **1-line ACE micro-delta**
-   (`❌ / ✅` + tag + `applies_to:`, passing the ETH Zurich & Anti-Slop filter
-   in [project-memory.md](shared/project-memory.md)) to save into
-   `~/.codex/swift-craft/<project-slug>/taste-rules.md` (or `gotchas.md`).
-   Write ONLY outside the work repo and ONLY on explicit confirmation (or
-   immediately when the user says «запомни» / «запиши в память»).
+1. **Orchestrator verification:** Walk every surviving trace in source. Reject any claim that fails trace verification, violates `ios_min` or an active memory rule (including generic proto `int32`/`Int` never overriding DesignSystem tokens), contradicts sibling conventions, or duplicates configured linters. Run a sibling sweep on confirmed high-impact defects or shared regressions to report duplicates once with all locations.
+2. **Mid-review drift check:** Re-check `HEAD` and `git status --short`; disclose any mid-review file changes or `MM`/`AM` index drift.
+3. **Deliver report:** Load [output-contract.md](shared/output-contract.md) and format the report in **Russian** (unless another language was requested). Surface `unverified_sources`, lens coverage (plus any pairing), and calibrated confidence (never claiming backend-assumed points are proven). Highlight findings backed by `source: MR #...` rules.
+4. **Post-review guardrails:**
+   - **Anti-sycophancy simplification guardrail:** If the user pushes back on defensive checks and asks to simplify, classify each check as *(a) root contract invariant*, *(b) list element filter*, or *(c) redundant internal check*. Never remove *(a)* alongside *(b)/(c)*, and verify proposed deletions against boundary counterexamples.
+   - **Review → Follow-up Edit transition:** Stay strictly read-only until the user explicitly asks to apply edits in a follow-up turn. On edit transition, adopt `$swift-craft` coding discipline: open closest recent siblings in every target package before writing, preserve root invariants, run a sibling sweep across the full edit surface, run file-scoped linters, and report an honest `Проверено / Не проверено` summary.
+   - **Batch Inline Learning Footer:** When follow-up discussion or review feedback yields transferable corrections or policy rejections, end with the compact Russian **Batch Inline Learning Footer** per [memory-read-contract.md](shared/memory-read-contract.md) (scope/boundary widenings for existing rules, generalized `Из правки → Принцип` candidates passing the 3rd-Widget Test, skipped one-off items, 1-word confirmation `да / 1,2 / нет`). Write only to `~/.codex/swift-craft/<project-slug>/` and only on explicit user confirmation.

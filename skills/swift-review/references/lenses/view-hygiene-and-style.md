@@ -1,108 +1,34 @@
 # Lens: View Hygiene & Module Style
 
-Catch SwiftUI and BDUI View clutter, leaked business logic, duplicate state,
-incoherent decomposition, and deviations from learned personal/project taste
-rules — **strictly calibrated against active tags in
-`~/.codex/swift-craft/<project-slug>/taste-rules.md` + `exemplars.md` (when
-present, per [project memory](../shared/project-memory.md)), the 3–5 sibling
-files of the same module from Phase 0 `Zone Map`, and the repository's active
-linter/formatter configs.**
+Catch SwiftUI and BDUI View clutter, leaked business logic, duplicate state, incoherent decomposition, and violations of active project memory rules — calibrated strictly to [memory read contract](../shared/memory-read-contract.md) (`active_rules_inline`, `exemplars.md`, `profile.md`), closest recent sibling files in the touched module, and configured linters.
 
-## Calibration First (Mandatory)
+## Calibration First
 
-Before flagging anything in this lens:
-1. **Check local project memory (if `local_memory_path` is active in Phase 0):**
-   - Load **only** the `taste-rules.md` entries matching `loaded_taste_tags` or
-     `applies_to:` file globs (prioritizing rules tagged `source: MR #...`),
-     plus matching entries in `gotchas.md` (never load unrelated tags blindly).
-   - Open the 1–3 matching live Golden Exemplar files listed in
-     `matched_exemplars` (from `exemplars.md`) and verify they still exist in the
-     repository.
-   - If `local_memory_path` is `none (zero-config)`, skip cleanly and calibrate
-     solely from `.super-review/profile.md`, repo docs, linters, and sibling files.
-2. **Inspect the `Zone Map` entry and read the 3–5 sibling `.swift` files in the
-   same module/folder:**
-   - Identify how siblings separate rendering from logic (MV, MVVM, TCA, VIPER,
-     BDUI renderer + mapper/dispatcher, or custom pattern).
-   - Identify how siblings decompose views (private subview structs vs computed
-     `var` properties vs `@ViewBuilder` helpers), structure DTOs/responses, and
-     name files/types/actions/`// MARK:` sections.
-   - Check `Project Profile` for `.swiftlint.yml`, `.swiftformat`, or
-     `swift-format` so you never duplicate or contradict configured tools.
+Before flagging any style or boundary issue:
+1. **Apply `active_rules_inline` (Level 2 Policy):** Enforce full untruncated rules from `taste-rules.md` / `gotchas.md` whose **semantic `Scope`** (architectural zone + code role) matches the touched code, prioritizing `source: MR #...` rules. Respect `Boundary:` clauses — and remember that a generic proto `int32`/`Int` field never overrides DesignSystem spacing/style token rules. Open matched live files from `exemplars.md` when comparing structure. When `local_memory_path` is `none (zero-config)`, calibrate from `.super-review/profile.md`, repo docs, linters, and sibling files.
+2. **Inspect closest recent siblings in the same module:** Confirm the module's actual architecture (MV, MVVM, TCA, VIPER, BDUI renderer + mapper/dispatcher, or custom), view decomposition pattern (private `struct` subviews vs computed `var` sections vs `@ViewBuilder`), DTO shape, and localization pattern.
+3. **Respect configured linters:** Skip formatting, whitespace, line length, import order, or any check already enforced (or explicitly disabled) by `.swiftlint.yml` / `.swiftformat` / `swift-format`.
 
 ## What to Check
 
-### 1. Business Logic & Domain Decisions Inside `View`
-Flag when a `View` performs non-presentation logic that sibling files keep in
-ViewModel / Presenter / Reducer / Interactor / Mapper / Service:
-- Pricing, totals, discount, eligibility, feature-flag, or permission math
-  embedded directly in `body` or view methods.
-- Multi-step state transitions, retry/backoff rules, validation workflows, or
-  navigation routing decisions computed inline inside button closures instead of
-  emitting an intent/action to the module's logic layer.
-- Direct networking, persistence reads/writes, analytics payload construction,
-  or DTO-to-domain mapping inside a `View` (especially in BDUI widget renderers
-  or MVVM/TCA modules).
+### 1. Business Logic & Data Formatting Inside `View`
+- Domain math (pricing, discounts, eligibility, feature-flag or permission decisions), multi-step state transitions, validation workflows, navigation routing decisions, direct networking/persistence, or DTO mapping inside `View.body` / action closures when sibling screens isolate them in ViewModel / Reducer / Presenter / Mapper / Service.
+- Inline date, currency, number, regex, or complex attributed-string formatting in `View.body` when the module pre-formats display state in a ViewModel/Mapper/Formatter layer.
+- In BDUI zones, ad-hoc pipeline/renderer instantiation (`static` or inline) inside a `View` when sibling `ViewState`s propagate parent pipeline renderers via inputs.
 
-### 2. Data Formatting & Parsing Inside `View`
-- Inline date/currency/number formatting logic, regex/string parsing, or
-  dictionary/JSON extraction inside `View.body` or view helpers when sibling
-  screens pre-format display models in a ViewModel/Mapper/Formatter layer.
+### 2. State Pollution & Duplicate Mutable Variables
+- Copying upstream ViewModel/Store/BDUI fields into local `@State` and syncing via `.onAppear` / `.onChange` (breaks single source of truth and causes extra render passes).
+- Storing domain scratch caches, timers, or non-view request flags in `View` structs when the module owns state in a ViewModel/Store, or exploding mutually exclusive screen states into contradictory `@State` booleans where siblings use an enum state.
 
-### 3. State Pollution & Duplicate Mutable Variables Inside `View`
-- **Mirrored / derived `@State`:** copying input props or ViewModel fields into
-  local `@State` and syncing them via `.onAppear` / `.onChange` instead of
-  reading the single source of truth directly.
-- **Non-view mutable state:** storing domain scratch caches, timers, request
-  flags, or model copies inside `View` structs when the module owns state in a
-  ViewModel/Store/Observable model.
-- **Unowned / contradictory state wrappers:** mixing incompatible state styles
-  within the same screen (e.g., duplicating `Store`/`ViewModel` state in local
-  `@State` booleans that can desync from the real presentation state).
+### 3. Decomposition Parity & Local Consistency
+- Diverging from siblings toward either extreme: a giant monolithic `body` interleaving layout, domain conditionals, modals, and multi-line closures, OR fragmented micro-helper sprawl (`makeTopRow()`, `buildSpacer()`) obscuring hierarchy.
+- Hardcoded user-facing strings when sibling views use localized keys (`String(localized:)`, `L10n.*`, `NSLocalizedString`), and interactive icon-only controls missing accessibility labels (when not provided by a wrapped DesignSystem control).
 
-### 4. Chaotic Decomposition & Method Sprawl
-- **Monolithic `body`:** giant `body` interleaving deep layout nesting,
-  business conditionals, sheets/alerts, and multi-line action closures with no
-  logical subview boundaries (compare against sibling view sizes/structure).
-- **Fragmented AI helper sprawl:** splitting trivial 2–4 line modifiers or
-  spacers into a maze of `makeTopRow()`, `buildSubtitleSection()`,
-  `renderSpacer()` methods with inconsistent naming/return styles that obscure
-  the view hierarchy and diverge from sibling files.
-
-### 5. Local Module Consistency & Accessibility Basics
-- Hardcoded user-facing strings when sibling views in the same module use
-  localized keys (`String(localized:)`, `L10n.*`, `NSLocalizedString`).
-- Interactive icon-only buttons/controls lacking an accessibility label (when
-  not already supplied by a wrapped `DesignSystem` control).
-
-### 6. Learned Taste Rules, MR Blockers & Golden Exemplar Parity (When Local Memory Exists)
-When `~/.codex/swift-craft/<project-slug>/` is active in Phase 0:
-- **Tag- & path-matched (`applies_to:`) `taste-rules.md` / `gotchas.md` enforcement (Level 2 Policy):** flag concrete
-  violations of rules whose canonical tag or `applies_to:` glob matches the file under review — prioritizing rules marked `source: MR #...` (proven team MR blockers), plus `[dto]` rules on Response/DTO files (such as sprawling top-level response structs instead of 1 root `Response` + `private extension` nested submodels), `[bdui-widget]` rules on BDUI widgets, `[swiftui-view]` rules on SwiftUI Views, `[uikit-hybrid]` rules on UIKit/bridge files, `[architecture]` or `[naming]` / `// MARK:` ordering rules.
-- **Golden Exemplar comparison:** if a matched live file in `exemplars.md`
-  demonstrates a clearer, established structural pattern for the exact same
-  zone/artifact type, cite the live exemplar path and lines alongside the diff.
-- **Strict guardrails:** NEVER apply a taste rule outside its matching tag/zone
-  (e.g., `[bdui-widget]` on a native SwiftUI screen), and NEVER enforce a taste
-  rule that contradicts Level 1 `ios_min` Hard Target Lock or duplicates an
-  active linter rule.
+### 4. Learned Semantic Rules & Golden Exemplar Parity
+- Flag concrete violations of active semantic memory rules (e.g., sprawling top-level DTOs vs 1 root `Response` + `private extension`, click-analytics ordering before navigation, DesignSystem tokens vs raw `.padding(CGFloat(...))`, pipeline renderer propagation, `// MARK:` ordering). Cite both the diff lines and the matching rule title (plus live `exemplars.md` path:lines when relevant).
 
 ## Proof & Anti-Dogma Guardrails
 
-- **Mandatory local proof:** every architectural, decomposition, or style
-  finding **must quote BOTH** the offending diff lines AND at least one of:
-  1. A verified, tag-matching rule from `~/.codex/swift-craft/<project-slug>/taste-rules.md`
-     (exact `[tag]` + rule title) and, when relevant, the live `exemplars.md`
-     path (`path:L..L`); **or**
-  2. At least one sibling file (`path:L..L`) from the same module proving the
-     local convention.
-- **NEVER impose alien architecture:**
-  - Do NOT demand a `ViewModel` in an MV (`@Observable` + `@Environment`)
-    module or demand removing `ViewModel` in an MVVM module.
-  - Do NOT demand TCA patterns outside TCA modules, or native SwiftUI patterns
-    that violate a BDUI module contract.
-- **NEVER duplicate linters/formatters:** skip whitespace, line length, import
-  sorting, trailing commas, or any rule owned by `SwiftLint`/`SwiftFormat` (or
-  explicitly disabled in their config).
-- **Respect Hard Target Lock:** never recommend APIs above `ios_min` (check
-  [version gates](../shared/version-gates.md)).
+- Every style, boundary, or decomposition finding must cite BOTH offending diff lines AND either (a) a semantically matched rule from `active_rules_inline` (with rule title / live exemplar) or (b) a concrete sibling file (`path:L..L`) from the same module.
+- Never impose alien architecture (never demand a ViewModel in an MV module, remove ViewModel in MVVM, or impose native SwiftUI patterns onto BDUI).
+- Precedence is strict: Level 1 `ios_min` ([version gates](../shared/version-gates.md)) > Level 2 verified memory & repo docs/linters > Level 3 sibling evidence.

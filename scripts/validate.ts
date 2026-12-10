@@ -2,6 +2,8 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { SKILL_SHARED_MAP } from "./build.ts";
+
 type YamlObject = { [key: string]: YamlValue };
 type YamlValue = string | number | boolean | null | YamlObject;
 
@@ -10,6 +12,8 @@ const NON_SWIFT_LANGUAGE_RE = /\b(?:clickhouse|golang|tokio|spring\s+boot)\b/i;
 const LEGACY_RUNTIME_FILE_RE = /(?:^|\/)(?:\.?mcp\.json|mcp\.m?js)$/;
 const PERSONAL_HOME_PATH_RE = /(?:^|[\s(`"'])\/Users\/[A-Za-z0-9._-]+\//;
 const OUT_OF_REPO_MEMORY_RE = /~\/\.codex\/swift-craft\//;
+const EVAL_SCANNABLE_EXT_RE = /\.(?:md|swift|diff|yml|yaml|json)$/i;
+const BAD_SWIFT_COMMENT_RE = /\/\/\s*❌/;
 
 function parseRootArg(argv: string[]): string {
   const idx = argv.indexOf("--root");
@@ -128,8 +132,96 @@ function parseFrontmatter(markdown: string): YamlObject | null {
   return parseSimpleYaml(match[1]);
 }
 
-function stripFencedCodeBlocks(markdown: string): string {
-  return markdown.replace(/^```[\s\S]*?^```/gm, "");
+function splitMarkdownBlocks(markdown: string): {
+  outsideCode: string;
+  swiftBlocks: string[];
+} {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const outsideLines: string[] = [];
+  const swiftBlocks: string[] = [];
+  let inFence: { char: string; len: number; lang: string } | null = null;
+  let nestedFence: { char: string; len: number; lang: string } | null = null;
+  let currentSwiftLines: string[] = [];
+
+  for (const line of lines) {
+    if (!inFence) {
+      const openMatch = /^[ \t]*(`{3,}|~{3,})([^\n]*)$/.exec(line);
+      if (openMatch) {
+        const char = openMatch[1][0];
+        const len = openMatch[1].length;
+        const info = openMatch[2];
+        if (!info.includes(char.repeat(len))) {
+          const lang = info.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+          inFence = { char, len, lang };
+          nestedFence = null;
+          currentSwiftLines = [];
+          continue;
+        }
+      }
+      outsideLines.push(line);
+    } else {
+      const closeMatch = /^[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(line);
+      if (closeMatch && closeMatch[1][0] === inFence.char && closeMatch[1].length >= inFence.len) {
+        if (inFence.lang === "swift" || nestedFence?.lang === "swift") {
+          swiftBlocks.push(currentSwiftLines.join("\n"));
+        }
+        inFence = null;
+        nestedFence = null;
+        currentSwiftLines = [];
+      } else if (inFence.lang === "swift") {
+        currentSwiftLines.push(line);
+      } else if (
+        inFence.len >= 4 &&
+        (inFence.lang === "markdown" || inFence.lang === "md" || inFence.lang === "")
+      ) {
+        if (!nestedFence) {
+          const nestedOpen = /^[ \t]*(`{3,}|~{3,})([^\n]*)$/.exec(line);
+          if (nestedOpen) {
+            const char = nestedOpen[1][0];
+            const len = nestedOpen[1].length;
+            const info = nestedOpen[2];
+            if ((char !== inFence.char || len < inFence.len) && !info.includes(char.repeat(len))) {
+              const lang = info.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+              nestedFence = { char, len, lang };
+              if (lang === "swift") currentSwiftLines = [];
+            }
+          }
+        } else if (
+          closeMatch &&
+          closeMatch[1][0] === nestedFence.char &&
+          closeMatch[1].length >= nestedFence.len
+        ) {
+          if (nestedFence.lang === "swift") {
+            swiftBlocks.push(currentSwiftLines.join("\n"));
+          }
+          nestedFence = null;
+          currentSwiftLines = [];
+        } else if (nestedFence.lang === "swift") {
+          currentSwiftLines.push(line);
+        }
+      }
+    }
+  }
+
+  if ((inFence?.lang === "swift" || nestedFence?.lang === "swift") && currentSwiftLines.length > 0) {
+    swiftBlocks.push(currentSwiftLines.join("\n"));
+  }
+
+  return {
+    outsideCode: outsideLines.join("\n"),
+    swiftBlocks,
+  };
+}
+
+function checkSwiftBlocksForBadCode(swiftBlocks: string[], rel: string, errors: string[]): void {
+  for (const block of swiftBlocks) {
+    if (BAD_SWIFT_COMMENT_RE.test(block)) {
+      errors.push(
+        `Forbidden '// ❌' bad-code line inside fenced Swift block in ${rel} (use positive Swift snippets only).`,
+      );
+      return;
+    }
+  }
 }
 
 function isObject(value: YamlValue | undefined): value is YamlObject {
@@ -245,6 +337,14 @@ export async function validatePlugin(root: string): Promise<{
       if (PERSONAL_HOME_PATH_RE.test(text)) {
         errors.push(`Machine-local '/Users/...' path found in ${rel} (use portable '~/...' paths).`);
       }
+      checkSwiftBlocksForBadCode(splitMarkdownBlocks(text).swiftBlocks, rel, errors);
+    }
+
+    const allMappedShared = new Set(Object.values(SKILL_SHARED_MAP).flat());
+    for (const fileName of [...sharedBuffers.keys()].sort()) {
+      if (!allMappedShared.has(fileName)) {
+        errors.push(`Unused canonical shared module shared/${fileName} is not mapped in SKILL_SHARED_MAP.`);
+      }
     }
   }
 
@@ -331,9 +431,12 @@ export async function validatePlugin(root: string): Promise<{
         }
       }
 
-      // 4c. Byte-identical shared/ sync check
+      // 4c. Selective SKILL_SHARED_MAP byte-identical sync check
+      const mappedShared = SKILL_SHARED_MAP[skillName];
       const skillSharedDir = join(skillRoot, "references", "shared");
-      if (!(await pathExists(skillSharedDir))) {
+      if (!mappedShared) {
+        errors.push(`Skill '${skillName}' is not declared in SKILL_SHARED_MAP.`);
+      } else if (!(await pathExists(skillSharedDir))) {
         errors.push(
           `Skill '${skillName}' is missing references/shared/ (run 'npm run build').`,
         );
@@ -342,14 +445,21 @@ export async function validatePlugin(root: string): Promise<{
           .filter((e) => e.isFile())
           .map((e) => e.name)
           .sort();
-        const expectedShared = [...sharedBuffers.keys()].sort();
+        const expectedShared = [...mappedShared].sort();
+        const expectedSharedSet = new Set(expectedShared);
 
         for (const extra of installedShared) {
-          if (!sharedBuffers.has(extra)) {
-            errors.push(`Stale extra file in skills/${skillName}/references/shared/${extra} (run 'npm run build').`);
+          if (!expectedSharedSet.has(extra)) {
+            errors.push(
+              `Stale extra file in skills/${skillName}/references/shared/${extra} (not mapped in SKILL_SHARED_MAP; run 'npm run build').`,
+            );
           }
         }
         for (const name of expectedShared) {
+          if (!sharedBuffers.has(name)) {
+            errors.push(`Missing canonical shared module shared/${name} required by skill '${skillName}'.`);
+            continue;
+          }
           const installedPath = join(skillSharedDir, name);
           if (!(await pathExists(installedPath))) {
             errors.push(`Missing synced shared file skills/${skillName}/references/shared/${name} (run 'npm run build').`);
@@ -363,9 +473,10 @@ export async function validatePlugin(root: string): Promise<{
         }
       }
 
-      // 4d. Markdown link checks, cross-skill ../ ban, hardcoded model ban, non-Swift ban
-      const skillFiles = await walk(skillRoot);
+      // 4d. Markdown link checks, cross-skill ../ ban, hardcoded model ban, non-Swift ban, bad Swift comments
+      const skillFiles = (await walk(skillRoot)).sort();
       const skillFileSet = new Set(skillFiles);
+      const mdLinks = new Map<string, string[]>();
 
       for (const file of skillFiles) {
         const rel = relative(root, file).replace(/\\/g, "/");
@@ -389,8 +500,11 @@ export async function validatePlugin(root: string): Promise<{
 
         if (!file.endsWith(".md")) continue;
 
-        const bodyWithoutCode = stripFencedCodeBlocks(text);
-        for (const match of bodyWithoutCode.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+        const { outsideCode, swiftBlocks } = splitMarkdownBlocks(text);
+        checkSwiftBlocksForBadCode(swiftBlocks, rel, errors);
+
+        const outbound: string[] = [];
+        for (const match of outsideCode.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
           const rawTarget = match[1].trim();
           const target = rawTarget.split("#")[0];
           if (!target || /^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
@@ -407,18 +521,108 @@ export async function validatePlugin(root: string): Promise<{
           }
           if (!skillFileSet.has(resolved)) {
             errors.push(`Broken local markdown link in ${rel} -> ${rawTarget}`);
+            continue;
+          }
+          if (resolved.endsWith(".md")) {
+            outbound.push(resolved);
+          }
+        }
+        mdLinks.set(file, outbound);
+      }
+
+      // 4e. Link-graph reachability BFS from SKILL.md
+      if (skillFileSet.has(skillMdPath)) {
+        const visited = new Set<string>([skillMdPath]);
+        const queue: string[] = [skillMdPath];
+        while (queue.length > 0) {
+          const current = queue.shift()!;
+          for (const next of mdLinks.get(current) ?? []) {
+            if (!visited.has(next)) {
+              visited.add(next);
+              queue.push(next);
+            }
+          }
+        }
+
+        for (const file of skillFiles) {
+          if (!file.endsWith(".md")) continue;
+          const relFromSkill = relative(skillRoot, file).replace(/\\/g, "/");
+          if (
+            (relFromSkill.startsWith("references/") || relFromSkill.startsWith("assets/")) &&
+            !visited.has(file)
+          ) {
+            errors.push(`Orphan unreachable file in skill '${skillName}': ${relFromSkill}`);
           }
         }
       }
     }
   }
 
-  // 5. Check top-level docs and examples for machine-local paths or hardcoded models (when present)
-  const docTargets = [join(root, "README.md"), join(root, "AGENTS.md"), ...(await walk(join(root, "examples")))];
+  // 5. Check top-level docs and examples for machine-local paths, hardcoded models, bad Swift comments, and AGENTS.md sync
+  const readmePath = join(root, "README.md");
+  const agentsPath = join(root, "AGENTS.md");
+  const exampleFiles = await walk(join(root, "examples"));
+  const docTargets = [readmePath, agentsPath, ...exampleFiles];
+
   for (const docPath of docTargets) {
     if (!docPath.endsWith(".md") || !(await pathExists(docPath))) continue;
     const text = await readFile(docPath, "utf8");
     const rel = relative(root, docPath).replace(/\\/g, "/");
+    if (PERSONAL_HOME_PATH_RE.test(text)) {
+      errors.push(`Machine-local '/Users/...' path found in ${rel} (use portable '~/...' paths).`);
+    }
+    if (HARDCODED_MODEL_RE.test(text)) {
+      const hit = text.match(HARDCODED_MODEL_RE)?.[0];
+      errors.push(`Hardcoded model name '${hit}' found in ${rel}`);
+    }
+    if (docPath !== agentsPath) {
+      checkSwiftBlocksForBadCode(splitMarkdownBlocks(text).swiftBlocks, rel, errors);
+    }
+  }
+
+  if ((await pathExists(agentsPath)) && sharedBuffers.size > 0) {
+    const agentsText = await readFile(agentsPath, "utf8");
+    for (const fileName of [...sharedBuffers.keys()].sort()) {
+      if (!agentsText.includes(fileName)) {
+        errors.push(`AGENTS.md does not list canonical shared module '${fileName}'.`);
+      }
+    }
+
+    for (const match of agentsText.matchAll(/\bshared\/([a-z0-9-]+\.md)\b/gi)) {
+      const modName = match[1];
+      if (!sharedBuffers.has(modName)) {
+        errors.push(`AGENTS.md lists nonexistent shared module '${modName}'.`);
+      }
+    }
+
+    const nonSharedMdNames = new Set(["AGENTS.md", "SKILL.md", "README.md", "profile.md"]);
+    for (const line of agentsText.replace(/\r\n/g, "\n").split("\n")) {
+      if (!/shared\/\*\.md|(?:cross-skill|shared)\s+modules?/i.test(line)) continue;
+      for (const match of line.matchAll(/`([a-z0-9-]+\.md)`/gi)) {
+        const modName = match[1];
+        if (nonSharedMdNames.has(modName)) continue;
+        if (!sharedBuffers.has(modName)) {
+          errors.push(`AGENTS.md lists nonexistent shared module '${modName}'.`);
+        }
+      }
+    }
+
+    for (const match of agentsText.matchAll(/\b(?:all\s+)?\*{0,2}(\d+)\*{0,2}\s+(?:cross-skill|shared)\s+modules?\b/gi)) {
+      const stated = Number(match[1]);
+      if (stated !== sharedBuffers.size) {
+        errors.push(
+          `AGENTS.md states ${stated} shared module(s), but shared/ contains ${sharedBuffers.size}.`,
+        );
+      }
+    }
+  }
+
+  // 6. Scan evals/ for machine-local paths and hardcoded models (when present)
+  const evalFiles = await walk(join(root, "evals"));
+  for (const evalFile of evalFiles) {
+    if (!EVAL_SCANNABLE_EXT_RE.test(evalFile)) continue;
+    const text = await readFile(evalFile, "utf8");
+    const rel = relative(root, evalFile).replace(/\\/g, "/");
     if (PERSONAL_HOME_PATH_RE.test(text)) {
       errors.push(`Machine-local '/Users/...' path found in ${rel} (use portable '~/...' paths).`);
     }

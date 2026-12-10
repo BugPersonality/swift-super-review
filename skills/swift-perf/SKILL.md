@@ -1,29 +1,37 @@
 ---
 name: swift-perf
-description: "Глубокий read-only аудит производительности SwiftUI и iOS: каскады перерисовок body, память списков и декодинг изображений, блокировка @MainActor, SwiftData/CoreData/GRDB и BDUI JSON-декодинг с фильтром Амдала, Target Lock и слепым Challenger."
+description: "Deep read-only audit of hot-path SwiftUI and iOS performance: body invalidation, list/image memory, main-thread stalls, persistence, and BDUI decoding."
 disable-model-invocation: true
 metadata:
-  version: "1.4.0"
+  version: "2.0.0"
 ---
 
-# Swift Performance Review (`$swift-perf`)
+# Swift Performance
 
-**Цель — ловить измеримые узкие места на горячих путях, а не карго-культ микрооптимизаций.** Ищите причины просадок FPS (60/120 Hz), фризов главного потока (hitches), лавинообразных перерисовок SwiftUI `body`, неконтролируемого роста памяти (Jetsam OOM) и медленных операций Persistence/BDUI-декодинга.
+Deep, read-only hot-path performance and memory audit for SwiftUI, UIKit, and BDUI changes. Target verifiable frame drops (60/120 Hz hitches), `View.body` invalidation cascades, unbounded memory growth (Jetsam OOM), `@MainActor` stalls, and slow persistence or BDUI decoding — never cargo-cult micro-optimizations on cold paths.
 
-Каждая находка обязана пройти **закон Амдала + доказательство горячего пути (hot-path proof-by-trace)** и выдержать проверку независимым слепым Challenger-ом.
+Every finding requires a hot-path Amdahl proof (frequency/scale + exact source lines + concrete cost), strict compliance with `ios_min` and Swift flags, and survival through a single-shot blind challenge.
 
-## Границы навыка
+## Boundaries & Output Language
 
-- **Строго read-only:** не редактируйте код, не запускайте профилировщик/сборку и не публикуйте комментарии в PR.
-- **Никаких микрооптимизаций на холодных путях:** не требуйте `Equatable` на каждую `View`, `InlineArray`/`Span`/`~Copyable` в обычном UI или кэширование одноразового действия на 10 элементов. Если нет горячего пути (скролл, анимация, частые события, большая коллекция, тяжёлый I/O/декодинг на `@MainActor`) — замечание отбрасывается.
-- **Hard Target Lock:** все рекомендации обязаны укладываться в `ios_min` и toolchain из [матрицы версий](references/shared/version-gates.md) (например, не предлагать `@Observable` или `.onScrollGeometryChange` на iOS 15/16).
-- **Язык ответа по умолчанию:** русский (если пользователь явно не ведёт диалог на другом языке).
+- **Strictly read-only during review:** Do not edit repository files, stage git changes, run builds/Instruments, or post PR comments. Runs cleanly zero-config when local memory is absent.
+- **Amdahl hot-path discipline:** Reject cold-path micro-optimizations, blanket `Equatable` on `View` structs, and `InlineArray`/`Span`/`~Copyable` churn in ordinary UI or networking code.
+- **Hard Target Lock:** Enforce `ios_min`, Swift toolchain, and 3-state concurrency flags (`SE-0461`/`SE-0466`) in [version gates](references/shared/version-gates.md).
+- **Mandatory Russian user output (adapted perf sections):** Deliver the final report, questions, caveats, follow-up dialogue, and Batch Inline Learning Footer strictly in **Russian** (keeping Swift APIs, symbols, paths, and code snippets in English) using the dedicated **`$swift-perf` adapted report structure** in [output contract](references/shared/output-contract.md) (bottlenecks/freezes, SwiftUI invalidation/lists/media, persistence/decoding/allocations, needs Instruments/profiling).
+- **Post-review transitions:**
+  - *Simplification pushback:* classify every defensive check as root contract invariant, list element filter, or redundant internal check before recommending removal — preserve root invariants and verify with boundary counterexamples.
+  - *Follow-up edits:* if the user explicitly asks to apply fixes in a follow-up message in the same chat, switch to `$swift-craft` coding discipline (nearby siblings per target package, sibling sweep across the edit surface, file-scoped linters, honest `Проверено / Не проверено`).
+  - *Confirmed-only memory updates:* when transferable policy corrections arise in follow-up discussion, offer the Russian Batch Inline Learning Footer per [memory read contract](references/shared/memory-read-contract.md); write only inside `~/.codex/swift-craft/<project-slug>/` and only after explicit user confirmation.
 
-## Запуск
+## Run
 
-1. Если пользователь запросил справку — кратко опишите область аудита и остановитесь. Если не указан целевой дифф/PR/модуль — уточните только его.
-2. Запустите Phase 0 по [профилированию проекта](references/shared/phase0-profile.md) и [матрице версий](references/shared/version-gates.md), зафиксировав `ios_min`, флаги Swift Concurrency (`SE-0461`/`SE-0466`) и зоны модулей.
-3. Проведите аудит по [workflow](references/workflow.md) через [Codex-оркестрацию](references/shared/codex-harness.md) (модель наследуется от сессии).
-4. Каждому Reader выдайте одну линзу (или пару на малом диффе), пакет Phase 0 и [шаблон находки](references/shared/finding-template.md).
-5. Все непустые кандидаты передайте в независимый слепой Challenger по [протоколу Challenger](references/shared/challenger-core.md) с обязательной проверкой **Амдала + hot-path + Target Lock**.
-6. Выпустите финальный отчёт по [контракту вывода](references/shared/output-contract.md) (при желании с указанием, какой инструмент Instruments подтвердит гипотезу на устройстве). Если сабагенты недоступны, выполните однопроходный аудит и явно отметьте отсутствие независимого Challenger-а.
+If asked for usage help, explain concisely in Russian and stop; if no target is given, ask only for the target.
+
+Load **only** the active host harness — [Codex harness](references/shared/codex-harness.md) in Codex CLI/App OR [FreeHand harness](references/shared/freehand-harness.md) in FreeHand (never both) — inheriting the session model and reasoning effort unless explicitly overridden. Follow [the workflow](references/workflow.md):
+
+1. Run [Phase 0 profiling](references/shared/phase0-profile.md) with [memory read contract](references/shared/memory-read-contract.md) (List-First discovery + verbatim `active_rules_inline`) and [version gates](references/shared/version-gates.md).
+2. Dispatch fresh-context performance readers using [finding template](references/shared/finding-template.md).
+3. Run a single-shot fresh-context blind challenge via [challenger core](references/shared/challenger-core.md) enforcing Amdahl hot-path proof, target lock, and two-sided memory checks.
+4. Verify surviving traces in source and deliver the calibrated Russian report per the `$swift-perf` adapted sections of [output contract](references/shared/output-contract.md).
+
+If isolated subagents cannot run, execute a single-agent pass and disclose `Ограниченный режим (один агент без изолированного Challenger)` in the report.

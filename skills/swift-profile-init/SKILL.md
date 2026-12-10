@@ -1,31 +1,26 @@
 ---
 name: swift-profile-init
-description: "Опциональный генератор и обновитель локального профиля проекта (~/.codex/swift-craft/<project-slug>/profile.md, zero-footprint вне рабочего репо; либо .super-review/profile.md при явном --in-repo): сканирует систему сборки, ios_min, флаги Swift Concurrency, зоны (BDUI/SwiftUI/UIKit), DesignSystem и линтеры, показывает черновик на русском и записывает профиль только после подтверждения пользователя."
+description: "Scans a Swift/iOS repository to draft and update its local Project Profile."
 disable-model-invocation: true
 metadata:
-  version: "1.4.0"
+  version: "2.0.0"
 ---
 
 # Swift Profile Init (`$swift-profile-init`)
 
-**Опциональный генератор и обновитель профиля проекта без следов в рабочем репозитории.** По умолчанию записывает компактный `profile.md` (35–60 строк) во внешнюю локальную память **`~/.codex/swift-craft/<project-slug>/profile.md`** (см. [локальную память проекта](references/shared/project-memory.md)), не создавая ни одного файла и ни одной записи в `.gitignore` внутри корпоративного репозитория.
+Generates or updates a compact `profile.md` capturing build systems, `ios_min`, Swift concurrency settings, architectural zones (`BDUI`, `Native SwiftUI`, `UIKit Hybrid`), `shared_ui_roots`, and linters so every `swift-super-review` skill starts Phase 0 with verified project facts.
 
-Все остальные навыки `swift-super-review` (`$swift-review`, `$swift-craft`, `$swift-learn`, `$swift-defects`, `$swift-design`, `$swift-perf`, `$swift-tests`) работают и без предварительного запуска `$swift-profile-init`, но готовый `profile.md` ускоряет Phase 0 и жёстко фиксирует вашу карту зон (`BDUI` / `Native SwiftUI` / `UIKit`), `ios_min` и пути `DesignSystem`.
+All other `swift-super-review` skills still run zero-config without a profile, but a verified `profile.md` accelerates Phase 0 and locks target, zone, and reuse boundaries deterministically.
 
-## Критические ограничения записи
+## Hard Guardrails
 
-- **Путь записи по умолчанию (zero-footprint):** `~/.codex/swift-craft/<project-slug>/profile.md` (вне рабочего репозитория).
-- **Явный opt-in для команды (`--in-repo`):** запись в `.super-review/profile.md` внутри рабочего репозитория разрешена **ТОЛЬКО** если пользователь явно передал `--in-repo` (или прямо попросил сохранить профиль в репозиторий для шаринга с командой).
-- **Обязательное подтверждение:** записывайте файл **ТОЛЬКО после показа полного черновика пользователю и получения его явного одобрения**.
-- **НИКОГДА не изменяйте исходный код приложения**, файлы сборки (`Package.swift`, `Project.swift`, `*.pbxproj`, `*.xcconfig`, `Podfile`), конфиги линтеров, `AGENTS.md`, `.gitignore` или любые другие файлы в рабочем репозитории.
-- Не запускайте сборку (`xcodebuild`, `swift build`, `tuist generate`) и не устанавливайте зависимости — сканирование выполняется только чтением файлов.
-- **Язык общения и черновика по умолчанию:** русский (если пользователь явно не пишет на другом языке).
+- **Default zero-footprint path:** write to `~/.codex/swift-craft/<project-slug>/profile.md`, resolved via List-First discovery + `git-common-dir` `SHA-256` per [project-memory.md](references/shared/project-memory.md). Leave zero files and zero `.gitignore` edits inside the work repository.
+- **Explicit `--in-repo` opt-in:** write `.super-review/profile.md` inside the work repository **only** when the user explicitly passes `--in-repo` or asks to commit a team-shared profile in-repo.
+- **Read-only scanning & approval gate:** never modify application code, build manifests, linter configs, `AGENTS.md`, or `.gitignore`, and never run builds or install dependencies. Preview the full Russian draft (or diff against an existing `profile.md`) and write **only** after explicit user approval (`да / правки / отмена`).
+- **Mandatory Russian user output:** present all drafts, diffs, questions, and dialogue strictly in **Russian** (keeping Swift symbols, file paths, and config keys in English) unless the user explicitly asks for another language.
 
-## Запуск
+## Execution
 
-1. Если пользователь запросил справку — кратко объясните, что создаётся `~/.codex/swift-craft/<project-slug>/profile.md` (или `.super-review/profile.md` с `--in-repo`), и остановитесь.
-2. Определите `<project-slug>` по правилам [локальной памяти проекта](references/shared/project-memory.md) и проверьте, передан ли флаг `--in-repo`.
-3. Проведите адаптивное сканирование репозитория по [workflow](references/workflow.md) с опорой на правила [Phase 0](references/shared/phase0-profile.md) и [матрицы версий](references/shared/version-gates.md).
-4. Сформируйте компактный черновик профиля по [шаблону профиля](assets/profile-template.md) (если целевой `profile.md` уже существует — покажите, что именно изменилось).
-5. Покажите черновик пользователю на русском языке с указанием целевого пути записи и источников каждого найденного факта и запросите явное подтверждение (`да / правки`).
-6. **Только после подтверждения пользователя** запишите `profile.md` по подтверждённому пути.
+1. If the user asks for help, briefly explain the default `~/.codex/swift-craft/<project-slug>/profile.md` path and the `--in-repo` `.super-review/profile.md` option in Russian, then stop.
+2. Resolve `<project-slug>` and the write target per [project-memory.md](references/shared/project-memory.md), then execute [workflow.md](references/workflow.md) using [phase0-profile.md](references/shared/phase0-profile.md) and [version-gates.md](references/shared/version-gates.md).
+3. Format the compact draft per [profile-template.md](assets/profile-template.md), present it in Russian with exact source files and any `unknown` fields, and wait for explicit approval before writing.

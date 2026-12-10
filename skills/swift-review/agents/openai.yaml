@@ -1,6 +1,6 @@
 interface:
   display_name: "Swift Review"
-  short_description: "Unified read-only Swift/SwiftUI/UIKit/BDUI review: AI slop, reuse, shared blast radius, View hygiene, and target-locked defects"
+  short_description: "Unified read-only Swift/SwiftUI/UIKit/BDUI review: defects, AI bloat, reuse, shared blast radius, and module style"
   default_prompt: "Use $swift-review to perform a read-only review of this Swift/SwiftUI/UIKit/BDUI PR or local diff."
 policy:
   allow_implicit_invocation: false

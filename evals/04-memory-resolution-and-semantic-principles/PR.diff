@@ -1,0 +1,148 @@
+diff --git a/Modules/BDUI/Widgets/LoyaltyOffer/LoyaltyOfferWidgetMapper.swift b/Modules/BDUI/Widgets/LoyaltyOffer/LoyaltyOfferWidgetMapper.swift
+new file mode 100644
+--- /dev/null
++++ b/Modules/BDUI/Widgets/LoyaltyOffer/LoyaltyOfferWidgetMapper.swift
+@@ -0,0 +1,78 @@
++import BDUIShared
++import DesignSystem
++import Foundation
++
++public struct LoyaltyOfferDTO: Decodable, Sendable {
++    public let title: String
++    public let perks: [String]
++    public let spacing: Int32
++    public let ctaButton: ActionButtonDTO?
++    public let clickEvent: String
++
++    public init(
++        title: String,
++        perks: [String],
++        spacing: Int32,
++        ctaButton: ActionButtonDTO?,
++        clickEvent: String
++    ) {
++        self.title = title
++        self.perks = perks
++        self.spacing = spacing
++        self.ctaButton = ctaButton
++        self.clickEvent = clickEvent
++    }
++}
++
++public struct LoyaltyOfferButtonState: Equatable, Sendable {
++    public let title: String
++    public let isPrimary: Bool
++    public let deeplink: URL
++}
++
++public struct LoyaltyOfferViewState: Equatable, Sendable {
++    public let title: String
++    public let perks: [String]
++    public let rawSpacing: Int32
++    public let ctaButton: LoyaltyOfferButtonState?
++    public let clickEvent: String
++}
++
++public struct LoyaltyOfferWidgetMapper {
++    public init() {}
++
++    public func map(_ dto: LoyaltyOfferDTO) -> LoyaltyOfferViewState? {
++        let trimmedTitle = dto.title.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !trimmedTitle.isEmpty else { return nil }
++
++        let validPerks = dto.perks
++            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
++            .filter { !$0.isEmpty }
++        guard !validPerks.isEmpty else { return nil }
++
++        return LoyaltyOfferViewState(
++            title: trimmedTitle,
++            perks: validPerks,
++            rawSpacing: dto.spacing,
++            ctaButton: mapLocalButton(dto.ctaButton),
++            clickEvent: dto.clickEvent
++        )
++    }
++
++    // Reimplements ActionButtonMapper locally because LoyaltyOfferWidgetView uses a custom capsule renderer
++    // instead of ActionButtonCardView.
++    private func mapLocalButton(_ dto: ActionButtonDTO?) -> LoyaltyOfferButtonState? {
++        guard let dto else { return nil }
++        let title = dto.title.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !title.isEmpty,
++              let rawLink = dto.deeplink?.trimmingCharacters(in: .whitespacesAndNewlines),
++              let url = URL(string: rawLink),
++              url.scheme != nil
++        else {
++            return nil
++        }
++
++        let isPrimary = (dto.style?.lowercased() ?? "primary") == "primary"
++        return LoyaltyOfferButtonState(title: title, isPrimary: isPrimary, deeplink: url)
++    }
++}
+diff --git a/Modules/BDUI/Widgets/LoyaltyOffer/LoyaltyOfferWidgetView.swift b/Modules/BDUI/Widgets/LoyaltyOffer/LoyaltyOfferWidgetView.swift
+new file mode 100644
+--- /dev/null
++++ b/Modules/BDUI/Widgets/LoyaltyOffer/LoyaltyOfferWidgetView.swift
+@@ -0,0 +1,60 @@
++import BDUIShared
++import DesignSystem
++import SwiftUI
++
++public final class LoyaltyOfferWidgetViewModel: ObservableObject {
++    public let state: LoyaltyOfferViewState
++    private let analytics: any BDUIAnalyticsTracking
++    private let router: any BDUIActionRouting
++
++    public init(
++        state: LoyaltyOfferViewState,
++        analytics: any BDUIAnalyticsTracking,
++        router: any BDUIActionRouting
++    ) {
++        self.state = state
++        self.analytics = analytics
++        self.router = router
++    }
++
++    public func didTapCTA() {
++        guard let ctaButton = state.ctaButton else { return }
++        router.open(deeplink: ctaButton.deeplink)
++        analytics.trackClick(event: state.clickEvent)
++    }
++}
++
++public struct LoyaltyOfferWidgetView: View {
++    @ObservedObject private var viewModel: LoyaltyOfferWidgetViewModel
++
++    public init(viewModel: LoyaltyOfferWidgetViewModel) {
++        self.viewModel = viewModel
++    }
++
++    public var body: some View {
++        VStack(alignment: .leading, spacing: DSSpacing.s.rawValue) {
++            Text(viewModel.state.title)
++                .font(.headline)
++
++            ForEach(viewModel.state.perks, id: \.self) { item in
++                Text("• \(item)")
++                    .font(.subheadline)
++            }
++
++            if let button = viewModel.state.ctaButton {
++                Button(action: viewModel.didTapCTA) {
++                    Text(button.title)
++                        .font(.subheadline.weight(.semibold))
++                        .foregroundColor(button.isPrimary ? .white : .primary)
++                        .dsPadding(.horizontal, .l)
++                        .dsPadding(.vertical, .s)
++                        .background(button.isPrimary ? Color.accentColor : Color(.tertiarySystemFill))
++                        .clipShape(Capsule())
++                }
++            }
++        }
++        // Raw CGFloat padding derived directly from Int32 proto field.
++        .padding(.vertical, CGFloat(viewModel.state.rawSpacing))
++        .dsPadding(.horizontal, .l)
++    }
++}

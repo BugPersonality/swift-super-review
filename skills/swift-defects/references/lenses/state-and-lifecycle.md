@@ -1,43 +1,31 @@
-# Линза: State & Lifecycle (`state-and-lifecycle`)
+# Lens: State & Lifecycle (`state-and-lifecycle`)
 
-Ищите объективные дефекты владения состоянием, идентичности SwiftUI View, жизненного цикла и навигации. Каждая проверка обязана уважать `ios_min` и toolchain из Phase 0 (`references/shared/version-gates.md`).
+Find falsifiable defects in SwiftUI state ownership, structural identity, lifecycle modifiers, environment injection, and navigation. Respect `ios_min` and Swift toolchain gates in [version gates](../shared/version-gates.md).
 
-## 1. Базовые дефекты `[All iOS / iOS 15+]`
+## 1. Baseline Defects (`[All iOS / iOS 15+]`)
 
-1. **Потеря владения `@ObservedObject`:**
-   - `@ObservedObject var vm = ViewModel()` (или инициализация нового экземпляра в `init` самой `View`) пересоздаёт объект на каждой переоценке родителя — теряются состояние, подписки и текущие запросы.
-   - Для владения в `ObservableObject`-коде требуется `@StateObject`.
-2. **Нестабильные ID и краши в `ForEach`:**
-   - Вычисляемый `var id: UUID { UUID() }` пересоздаёт строки на каждом рендере и убивает внутренний `@State`/фокус/анимации.
-   - `ForEach(items.indices, id: \.self)` на изменяемом массиве приводит к крашу **index-out-of-bounds** при удалении элементов или к перепутанному состоянию при перестановке.
-   - `ForEach(values, id: \.self)` для неуникальных примитивов/строк вызывает коллизии идентичности и «залипшие» ячейки.
-3. **Разрушение структурной идентичности:**
-   - `.id(UUID())` сносит поддерево при каждом перерендере родителя.
-   - Ветвление `if flag { Field().modifierA() } else { Field().modifierB() }` создаёт две разные ветки `_ConditionalContent` и сбрасывает `@State`, фокус клавиатуры и позицию скролла (когда нужен один и тот же View с тернарным параметром модификатора).
-4. **`.navigationDestination` внутри lazy-контейнеров `[iOS 16+]`:**
-   - Размещение `.navigationDestination(for:)` или `(isPresented:)` внутри `List`, `LazyVStack`, `LazyVGrid` или `ForEach` приводит к множественной регистрации, предупреждениям рантайма и отказу переходов. Модификатор должен стоять за пределами lazy-контейнера.
-5. **Ошибки жизненного цикла `.onAppear` и `.task` `[iOS 15+]`:**
-   - `.onAppear { Task { await load() } }` без сохранения и отмены `Task` в `.onDisappear` оставляет незавершённую работу после закрытия экрана и создаёт гонки обновления состояния.
-   - Повторный запуск `.task` при переключении вкладок `TabView` или возврате назад по `NavigationStack` без гарда (`hasLoaded` / идемпотентности) для одноразовой загрузки/аналитики, если повторный вызов ломает состояние или дублирует мутирующий запрос.
-   - Зависимость внутри `.task(id:)` не включает параметр, смена которого требует перезапуска загрузки (экран показывает устаревшие данные предыдущего ID).
-6. **Runtime-краш отсутствующей инъекции окружения:**
-   - Неопциональный `@EnvironmentObject var store: Store` (или `@Environment(Model.self)` `[iOS 17+]`), используемый во View без гарантированной инъекции `.environmentObject(...)`/`.environment(...)` на всех путях показа (включая `.sheet`, `.fullScreenCover` и UIKit-хосты — особенно для модальных презентаций на iOS 15/16).
+1. **Unstable `ForEach` IDs & structural identity resets:**
+   - Computed `var id: UUID { UUID() }` or `.id(UUID())` tears down subtrees and destroys `@State`, focus, and animations on every render.
+   - `ForEach(items.indices, id: \.self)` on mutable arrays causes index-out-of-bounds crashes on deletion and misbound row state on reordering; `id: \.self` on non-unique strings/primitives causes row identity collisions.
+   - Branching the same view type across `if/else` merely to toggle modifiers (`_ConditionalContent`) resets `@State`, keyboard focus, and scroll position instead of using a single view with ternary modifier arguments.
+2. **`.navigationDestination` inside lazy containers `[iOS 16+]`:**
+   - Placing `.navigationDestination(for:)` or `(isPresented:)` inside `List`, `LazyVStack`, `LazyVGrid`, or `ForEach` produces duplicate registrations and broken pushes — attach outside the lazy container.
+3. **`.onAppear` & `.task` lifecycle bugs:**
+   - `.onAppear { Task { await load() } }` without stored cancellation in `.onDisappear` leaks work and races after view dismissal.
+   - `.task` re-fires on `TabView` switches and `NavigationStack` back-navigation; flag unguarded one-shot loads/mutations where re-firing corrupts state or duplicates side-effects.
+   - `.task(id:)` omitting an input whose change requires reloading leaves stale content from the previous ID.
+4. **Missing environment injection crashes:**
+   - Non-optional `@EnvironmentObject` or `@Environment(T.self)` (`[iOS 17+]`) read inside a view reachable via `.sheet`, `.fullScreenCover`, navigation push, or `UIHostingController` without guaranteed `.environmentObject(...)`/`.environment(...)` injection along that path.
 
-## 2. Версионно-гейтированные проверки (ПРИМЕНЯТЬ ТОЛЬКО ПРИ ВЫПОЛНЕНИИ ГЕЙТА!)
+## 2. Version-Gated Defects (Verify `Project Profile` First!)
 
-- **`[iOS 17–26]` Eager `init` reference-типа под `@State`:**
-  - До перехода `@State` на макрос в iOS 27 строка `@State private var vm = HeavyVM()` вызывает `HeavyVM.init()` на **каждой** переоценке родителя (даже если SwiftUI отбрасывает новый экземпляр). Если в `init()` запускаются `Task`, таймеры, подписки, сетевой или дисковый I/O — это реальный дефект (утечки/дублирующиеся запросы).
-- **`[iOS 17+]` Одноразовый `willSet` в `withObservationTracking`:**
-  - `onChange` срабатывает один раз и **до** записи нового значения; синхронное чтение наблюдаемого свойства внутри `onChange` читает старое значение, а отсутствие перерегистрации теряет дальнейшие события.
-- **`[iOS 26+]` Liquid Glass и `FoundationModels`:**
-  - `.glassEffect()` без явной формы (`in:`) на кастомных padded-контролах (рассогласование hit-testing), `.rotationEffect` прямо на листовой view со стеклом, игнорирование `accessibilityReduceTransparency`/`accessibilityReduceMotion`.
-  - Вызов `LanguageModelSession.respond(to:)` без предварительной проверки `SystemLanguageModel.default.availability` и обработки `.unavailable(...)`.
-- **`[iOS 27+]` Макрос `@State` и автоматический ресайз iPhone:**
-  - Ручная запись `_prop = State(initialValue: ...)` или мутация `@State` в кастомном `init()` ломает ленивую семантику макроса.
-  - Жёсткая привязка раскладки к `UIScreen.main.bounds` на iPhone-таргете с `ios_min >= 27` (или при поддержке iPad multitasking) ломает интерфейс при изменении размера окна.
+- **`[iOS 17–26]` Eager `@State` reference initialization:** Pre-iOS 27 `@State private var vm = HeavyVM()` executes `HeavyVM.init()` on every parent re-render (even when SwiftUI discards the temporary instance). Flag `Task`, timers, subscriptions, or I/O started inside such `init()`.
+- **`[iOS 17+]` `withObservationTracking` one-shot `willSet`:** `onChange` fires once *before* the new value is written — reading the property synchronously inside `onChange` observes the stale value, and omitting re-registration drops future changes. Also flag `@Observable` conflicting with property wrappers missing `@ObservationIgnored`.
+- **`[iOS 26+]` Liquid Glass & `FoundationModels`:** `.glassEffect()` without an explicit shape (`in:`) breaking hit-testing on padded controls; `.rotationEffect` directly on a glass leaf; missing `accessibilityReduceTransparency`/`accessibilityReduceMotion` fallback; `LanguageModelSession.respond(to:)` called without checking `SystemLanguageModel.default.availability` and handling `.unavailable(...)`.
+- **`[iOS 27+]` `@State` macro & automatic iPhone resizing:** Custom `init` writing `_prop = State(initialValue: ...)` or mutating `@State` breaks the lazy `@State` macro. Hardcoding `UIScreen.main.bounds` or portrait widths breaks resizable iPhone windows (check `@Environment(\.appearsActive)` `[iOS 18+]`).
 
-## 3. Что НЕ считать дефектом
+## 3. Non-Defects (Skip)
 
-- Использование `ObservableObject` / `@StateObject` / `NavigationView` на проектах с `ios_min: 15.0` (или `ObservableObject` в существующих Combine-модулях на iOS 16–18).
-- Soft-deprecated модификаторы (`.foregroundColor`, `.cornerRadius`), если они не вызывают runtime-сбой.
-- Отсутствие миграции на `@Observable`, `@Entry` или `ScrollPosition`, если это не нарушает корректность или нарушает Target Lock.
+- `ObservableObject` / `@StateObject` / `NavigationView` on `ios_min: 15.0` or existing Combine modules.
+- Soft-deprecated modifiers (`.foregroundColor`, `.cornerRadius`) causing no runtime failure.
+- Missing adoption of `@Observable`, `@Entry`, or `ScrollPosition` when not required for correctness or disallowed by `ios_min`.

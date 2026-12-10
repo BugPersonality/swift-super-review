@@ -1,61 +1,55 @@
 # Workflow: `$swift-profile-init`
 
-Инструкция по безопасному созданию или обновлению `profile.md` в локальной памяти проекта (`~/.codex/swift-craft/<project-slug>/profile.md` по умолчанию, либо `.super-review/profile.md` только при явном opt-in `--in-repo`). Читайте совместно с:
-- [Локальная память проекта](shared/project-memory.md)
-- [Phase 0 — Правила профилирования](shared/phase0-profile.md)
-- [Версионные гейты iOS/Swift](shared/version-gates.md)
-- [Шаблон профиля](../assets/profile-template.md)
+Safely create or update `profile.md` in `~/.codex/swift-craft/<project-slug>/profile.md` (default, zero-footprint outside the work repo) or `.super-review/profile.md` (explicit `--in-repo` opt-in only). Use alongside [project-memory.md](shared/project-memory.md), [phase0-profile.md](shared/phase0-profile.md), [version-gates.md](shared/version-gates.md), and [profile-template.md](../assets/profile-template.md).
 
-## Шаг 0. Выбор целевого пути и `<project-slug>`
+## Step 0: Resolve Memory Path & Write Target
 
-1. Вычислите детерминированный `<project-slug>` текущего репозитория строго по разделу 2 файла [shared/project-memory.md](shared/project-memory.md) (`<sanitized-basename>-<hash6>` от канонического корня `git rev-parse --show-toplevel`, с проверкой существующей однозначной папки `<sanitized-basename>`).
-2. Определите целевой файл:
-   - **По умолчанию (zero-footprint):** `~/.codex/swift-craft/<project-slug>/profile.md` — **ноль** файлов и правок в рабочем репозитории.
-   - **Явный opt-in (`--in-repo`):** `.super-review/profile.md` внутри рабочего репозитория — **только** если пользователь явно указал `--in-repo` или прямо попросил сохранить профиль в репо для команды.
-3. Проверьте, существует ли уже целевой `profile.md` (а также при default-режиме проверьте, есть ли в репо `.super-review/profile.md`, чтобы учесть командные факты).
+1. **List-First + Worktree-Safe Slug Resolution:** resolve `~/.codex/swift-craft/<project-slug>/` per [project-memory.md](shared/project-memory.md) — start with `ls -d "$HOME/.codex/swift-craft/${BASE}"* 2>/dev/null || ls "$HOME/.codex/swift-craft" 2>/dev/null`, and disambiguate multiple matches via `SHA-256` of canonical `git rev-parse --git-common-dir` using unified read/write precedence. If duplicate `<BASE>` and `<BASE>-<HASH6>` directories exist for the same repo, warn the user in Russian and suggest `$swift-learn rebuild` to consolidate them.
+2. **Choose target path:**
+   - **Default (zero-footprint):** `~/.codex/swift-craft/<project-slug>/profile.md` — zero files or edits in the work repository.
+   - **Explicit `--in-repo` opt-in:** `.super-review/profile.md` inside the work repository **only** when the user explicitly passed `--in-repo` or requested an in-repo team profile.
+3. **Preserve existing edits:** if the target `profile.md` already exists, read it first so custom exceptions and manual notes are preserved. In default mode, also read `.super-review/profile.md` if present to inherit verified team facts.
 
-## Шаг 1. Адаптивное сканирование системы сборки (без привязки к одному инструменту)
+## Step 1: Adaptive Build-System & Target Lock Scan (Read-Only)
 
-Проверьте, какие манифесты реально существуют в репозитории, и прочитайте только найденные (не предполагайте наличие Tuist или CocoaPods, если их нет):
+Inspect only the build manifests that actually exist in the repository (SPM, Tuist, XcodeGen, Xcode `.pbxproj`/`.xcconfig`, CocoaPods, Bazel) per [phase0-profile.md](shared/phase0-profile.md) — never assume absent tools and never run builds or install dependencies.
 
-1. **Swift Package Manager (SPM):** `Package.swift`, `Package.resolved`, локальные пакеты в `Packages/`, `Modules/`, `Features/`, `Tuist/Package.swift`.
-2. **Tuist:** `Tuist.swift`, `Workspace.swift`, `Project.swift`, `Tuist/ProjectDescriptionHelpers/*.swift`.
-3. **XcodeGen:** `project.yml` и подключаемые `*.yml` спецификации.
-4. **Xcode:** `*.xcodeproj/project.pbxproj`, `*.xcworkspace`, `*.xcconfig`.
-5. **CocoaPods / Bazel:** `Podfile`, `*.podspec`, `BUILD` / `BUILD.bazel` (если присутствуют).
+Extract each fact with its exact source file path:
 
-Из найденных файлов извлеките с указанием конкретного файла-источника:
-- **`ios_min`** (минимальный `IPHONEOS_DEPLOYMENT_TARGET` / `.iOS(.v...)` среди app-таргетов и модулей; если у отдельных модулей таргет отличается — отметьте это);
-- **`swift_language_mode`** (`SWIFT_VERSION` / `swiftLanguageModes`, например `5` / `5.10` / `6`);
-- **`SWIFT_STRICT_CONCURRENCY`** (`minimal` / `targeted` / `complete` / `unset`);
-- **`SWIFT_APPROACHABLE_CONCURRENCY`** (`explicit_on` / `explicit_off` / `unset_inherited`);
-- **`SWIFT_DEFAULT_ACTOR_ISOLATION`** (`MainActor` / `nonisolated` / `unset_inherited`);
-- **Корни зависимостей** (для справки при поиске): `.build/checkouts`, `Tuist/.build/checkouts`, `Pods/`, `DerivedData`.
+- **`ios_min`:** lowest applicable iOS deployment target across app targets and shared modules (noting per-module differences where relevant).
+- **`swift_language_mode`:** `SWIFT_VERSION` / `swiftLanguageModes` (e.g., `5`, `5.10`, `6`).
+- **`SWIFT_STRICT_CONCURRENCY`:** `minimal` | `targeted` | `complete` | `unset`.
+- **`SWIFT_APPROACHABLE_CONCURRENCY`** and **`SWIFT_DEFAULT_ACTOR_ISOLATION`:** preserve the mandatory 3-state distinction (`explicit_on` | `explicit_off` | `unset_inherited`).
+- **Dependency checkout roots:** `.build/checkouts`, `Tuist/.build/checkouts`, `Pods/`, `DerivedData`, `Vendor/` (whichever exist).
 
-Если какое-то значение не найдено явно — пометьте его `unknown (проверить руками)`, никогда не угадывайте!
+Mark any unverified setting `unknown (проверить руками)` — never guess.
 
-## Шаг 2. Детект зон модулей и `shared_ui_roots`
+## Step 2: Map Architectural Zones & `shared_ui_roots`
 
-1. Просмотрите верхнеуровневую структуру каталогов (`App/`, `Features/`, `Modules/`, `Packages/`, `Sources/`, `DesignSystem/`, `Core/`, `Shared/`, `BDUI/` и т.д.).
-2. Для каждой крупной группы папок откройте 2–3 репрезентативных `.swift`-файла (только заголовки и ключевые типы, не читайте весь репозиторий!) и классифицируйте зоны:
-   - **BDUI / Server-Driven UI:** наличие реестров виджетов, декодеров серверных экранов, `BDUI`/`SDUI`/`DivKit`/кастомных JSON-рендереров и обработчиков `Action`.
-   - **Native SwiftUI:** укажите **реальный** паттерн каждой группы папок (`MVVM + Combine`, `MVVM + async/await`, `MV + @Observable`, `TCA`, `VIPER`, `Clean` и т.д.).
-   - **UIKit / Hybrid:** `UIViewController`, `Coordinator`, `UIHostingController`, `UIViewRepresentable`, `SnapKit`/`AutoLayout`.
-   - **`shared_ui_roots` и зоны повышенного blast radius:** `DesignSystem`, `CoreUI`, `SharedUI`, `Components`, `Extensions`, `BDUI/Core`, `CoreNetworking` — всё, где правки влияют на множество экранов.
+1. Inspect top-level module directories (`App/`, `Features/`, `Modules/`, `Packages/`, `Sources/`, `DesignSystem/`, `SharedUI/`, `Core/`, `BDUI/`, etc.).
+2. Sample representative Swift files per major module group (headers and key types only — do not read the entire repo) to classify active zones:
+   - **BDUI / Server-Driven UI:** widget registries, server-driven decoders/mappers, action dispatchers, custom or framework renderers.
+   - **Native SwiftUI:** record the real pattern used in each module group (`MVVM + ObservableObject`, `MVVM + async/await`, `MV + @Observable`, `TCA`, `VIPER`, etc.).
+   - **UIKit / Hybrid:** `UIViewController`, `Coordinator`, `UIHostingController`, `UIViewRepresentable`, AutoLayout/SnapKit bridges.
+   - **`shared_ui_roots` & `blast_radius_watch`:** shared UI and core modules (`DesignSystem`, `SharedUI`, `CoreUI`, `Components`, `BDUI/Core`, `CoreNetworking`) whose changes fan out across many screens.
 
-## Шаг 3. Детект линтеров, документации, Persistence и тестов
+## Step 3: Detect Linters, Team Docs, Persistence & Test Stack
 
-1. **Линтеры и форматтеры:** проверьте наличие `.swiftlint.yml`, `.swiftformat`, `.swift-format`, `.editorconfig`, `.periphery.yml` (зафиксируйте, какие проверки отданы детерминированным инструментам, чтобы AI-ревью не шумело по их зоне).
-2. **Документация и правила команды:** `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `docs/` (не дублируйте их целиком — дайте короткую ссылку).
-3. **Persistence и кеш изображений:** `SwiftData`, `CoreData`, `GRDB`, `Realm`, `SQLite`, `Nuke`, `Kingfisher`, `SDWebImage`, `URLCache`.
-4. **Тестовый стек:** `XCTest`, `Swift Testing`, `XCUITest`, `swift-snapshot-testing`, `swift-clocks` — и явно отметьте, запускаются ли тесты на **iOS Simulator/Device** (Exit Tests запрещены) или есть отдельные macOS-host пакеты.
+- **Linters & formatters:** record existing `.swiftlint.yml`, `.swiftformat`, `.swift-format`, `.editorconfig`, `.periphery.yml` so review and learning skills never duplicate deterministic rules.
+- **Team docs:** link `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, or `docs/` without mirroring their prose.
+- **Persistence & image loading:** detect `CoreData`, `SwiftData`, `GRDB`, `Realm`, `SQLite`, `Nuke`, `Kingfisher`, `SDWebImage`, `URLCache`.
+- **Test stack & platform:** detect `XCTest`, `Swift Testing`, `XCUITest`, snapshot testing, `swift-clocks`, and explicitly state whether tests target iOS Simulator/Device (where Swift Testing Exit Tests are banned per [version-gates.md](shared/version-gates.md)) or macOS-host packages.
 
-## Шаг 4. Черновик и подтверждение пользователя (ОБЯЗАТЕЛЬНО)
+## Step 4: Russian Preview & Confirmed Write
 
-1. Если целевой `profile.md` уже существует, прочитайте его и бережно сохраните пользовательские правки и исключения, показав краткий diff предлагаемых обновлений.
-2. Соберите компактный черновик (цель: **35–60 строк**, строго без воды) на основе [шаблона профиля](../assets/profile-template.md).
-3. Выведите черновик пользователю на русском языке вместе с:
-   - точным целевым путём (`~/.codex/swift-craft/<project-slug>/profile.md` — вне рабочего репо, либо `.super-review/profile.md`, если был указан `--in-repo`);
-   - коротким блоком «Откуда взяты факты» (список просмотренных файлов сборки и выборочных модулей) и пунктами `unknown`, если требуется уточнение.
-4. Задайте прямой вопрос: записать этот профиль по указанному пути или сначала внести правки?
-5. **Остановитесь и дождитесь ответа пользователя.** Записывайте `profile.md` **ТОЛЬКО** после явного одобрения (создав директорию `~/.codex/swift-craft/<project-slug>/` при необходимости). Никакие другие файлы в рабочем репозитории не изменяйте и `.gitignore` не трогайте.
+1. Draft a compact, fact-dense `profile.md` per [profile-template.md](../assets/profile-template.md); if updating an existing profile, preserve user-authored exceptions and highlight what changed.
+2. Present the draft in **Russian** (keeping Swift symbols, file paths, and config keys in English) together with:
+   - the exact target write path (`~/.codex/swift-craft/<project-slug>/profile.md` or `.super-review/profile.md` for `--in-repo`);
+   - inspected source files supporting each extracted fact and any `unknown` items requiring confirmation.
+3. Stop and ask for explicit approval (`да / правки / отмена`).
+4. Write `profile.md` **only** after explicit confirmation (creating parent directories if needed). Never touch any other file or `.gitignore` in the work repository.
+
+## Done When
+
+- Every recorded build, target, zone, and linter fact is backed by live inspected files or explicitly marked `unknown`.
+- No write occurred before explicit user approval, and the work repository stayed untouched unless `--in-repo` was explicitly requested and confirmed.

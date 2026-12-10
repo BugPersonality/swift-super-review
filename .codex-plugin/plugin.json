@@ -1,7 +1,7 @@
 {
   "name": "swift-super-review",
-  "version": "1.4.0",
-  "description": "Swift-only, read-only, proof-by-trace code review for SwiftUI, UIKit hybrid, and BDUI iOS codebases in Codex CLI and Codex App.",
+  "version": "2.0.0",
+  "description": "Swift-only zero-runtime plugin for Codex CLI/App and FreeHand: proof-by-trace read-only code review with blind challenger, adaptive staged implementation ($swift-craft), and zero-footprint semantic memory ($swift-learn).",
   "author": {
     "name": "swift-super-review contributors"
   },
@@ -9,16 +9,18 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Swift Super Review",
-    "shortDescription": "Proof-by-trace Swift/SwiftUI/UIKit/BDUI code review with hard iOS target lock and blind challenger.",
-    "longDescription": "Zero-runtime, read-only Swift and iOS code review plugin for Codex CLI and Codex App. Automatically profiles build targets (SPM, Tuist, XcodeGen, Xcode, CocoaPods), enforces a hard deployment target lock (iOS 15–27), adapts per module zone (BDUI, Native SwiftUI, UIKit hybrid), catches AI slop, reinvented components, and shared blast radius, and verifies every finding through an independent blind 5-line challenger.",
+    "shortDescription": "Proof-by-trace Swift/SwiftUI/UIKit/BDUI review, adaptive staged $swift-craft, and zero-footprint $swift-learn memory.",
+    "longDescription": "Zero-runtime Swift and iOS plugin for Codex CLI, Codex App, and Microsoft FreeHand. Runs strictly read-only multi-lens code reviews verified by a single-shot blind challenger with external plausibility, collateral-damage, and two-sided memory checks; delivers spec-gated adaptive staged implementation ($swift-craft) in clean nested sessions with Zero-Code planning and fresh read-only review; and learns transferable semantic principles ($swift-learn, including full rebuild) in zero-footprint out-of-repo memory (~/.codex/swift-craft/<project-slug>/) under a hard iOS 15–27 deployment target lock.",
     "developerName": "swift-super-review",
     "category": "Productivity",
     "capabilities": [
-      "Read"
+      "Read",
+      "Write"
     ],
     "defaultPrompt": [
       "Используй $swift-review для ревью текущих изменений: проверь баги, выдумки AI, переиспользование компонентов и гигиену View с учётом минимального iOS-таргета.",
-      "Используй $swift-review для ревью этого PR по задаче из MCP или FFD-документа."
+      "Используй $swift-craft для реализации задачи по тикету или FFD с Zero-Code планом и проверкой по эталону модуля.",
+      "Используй $swift-learn rebuild для пересборки и обобщения проектной памяти в семантический формат."
     ],
     "brandColor": "#F05138",
     "composerIcon": "./assets/logo.svg",

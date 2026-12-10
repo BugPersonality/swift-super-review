@@ -1,27 +1,25 @@
-# Линза: AI Checkbox Tests (`ai-checkbox-tests`)
+# Lens: AI Checkbox Tests (`ai-checkbox-tests`)
 
-Ищите типичные «тесты для галочки», часто генерируемые LLM: формально зелёные, с красивым названием, но не проверяющие реальное поведение системы под тестом (SUT).
+Catch decorative, false-green LLM-generated tests that look complete on paper but fail to catch real regressions in the system under test (SUT).
 
-## 1. Паттерны декоративных тестов
+## 1. False-Green Patterns
 
-1. **Тестирование мока вместо SUT (Mock Echo):**
-   - Тест настраивает `mockRepo.stubResult = [item]` и проверяет только `mockRepo.fetchCalled == true` или что сам мок вернул `[item]`, не проверяя трансформацию, фильтрацию, маппинг, состояние ViewModel или переданные в мок аргументы.
-   - Инъекция мока, который полностью подменяет тестируемый компонент (например, мокируется сам `Mapper`/`UseCase`, а не его внешняя зависимость).
-2. **Тавтологии и проверки ради «зелёного покрытия»:**
-   - Единственная проверка в тесте — `XCTAssertNotNil(sut)`, `#expect(view != nil)`, `XCTAssertTrue(true)` или проверка, что `init()` не упал.
-   - Проверка дефолтных значений свойств структуры или поведения стандартной библиотеки Swift (`Array`, `Dictionary`, синтезированного `Equatable`) вместо логики проекта.
-3. **Копипаст формулы SUT в ожидаемое значение (Tautological Expected Value):**
-   - Тест вычисляет `expected` по той же формуле/хелперу, что и сам продакшен-код (`let expected = price * (1 - discount)`), вместо явного табличного значения (golden literal). Если формула ошибочна в обоих местах, тест остаётся зелёным.
-4. **Проверка внутренних деталей вместо контракта (Over-specified Mocks):**
-   - Тест падает при любом безобидном рефакторинге, потому что проверяет точный порядок несвязанных приватных вызовов или внутреннюю структуру кеша вместо наблюдаемого результата/состояния/сетевого запроса.
-5. **Пустые или фальшивые проверки ошибок и BDUI:**
-   - Тест называется `testDecodeUnknownWidgetFallback`, но подаёт валидный известный JSON либо проверяет только «не бросило исключение», не убеждаясь, что остальные валидные виджеты экрана сохранились и отрендерились.
+1. **Mock echo (testing the mock instead of the SUT):**
+   - Stubbing `mockRepo.stubResult = [item]` and asserting only `mockRepo.fetchCalled == true` or `result == [item]` without exercising real transformation, filtering, mapping, ViewModel state transitions, or outgoing request arguments.
+   - Mocking the SUT itself (e.g., mocking `Mapper`/`UseCase`) instead of its external collaborator.
+2. **Tautological expected values:**
+   - Recomputing `expected` in the test with the same production formula/helper (`let expected = price * (1 - discount)`) instead of explicit golden literals — a bug in the shared formula passes green in both places.
+   - Tests that exercise only compiler-synthesized Swift memberwise `struct` initializers or `Equatable` while ignoring actual domain logic.
+3. **Over-specified implementation mocks:**
+   - Asserting exact private helper call counts/order or internal cache layout instead of observable state, returned values, or external requests — breaks on safe refactors while missing contract regressions.
+4. **Hollow error & BDUI fallback tests:**
+   - A test named `testDecodeUnknownWidgetFallback` that feeds only known valid JSON, or asserts only "did not throw" without verifying that surviving valid widgets/items still mapped and rendered while the malformed element was skipped.
 
-## 2. Обязательная трассировка
+## 2. Proof Requirement
 
-Для каждой находки процитируйте: (1) конкретный `@Test` / `func test...()` (файл и строки), (2) соответствующий метод SUT, (3) конкретную поломку в SUT, при которой тест **останется зелёным**, (4) минимальное усиление проверки.
+Cite: (1) exact `@Test` / `func test...()` (`file:lines`), (2) corresponding SUT code (`file:lines`), (3) the concrete SUT bug/mutation that leaves the test **green**, and (4) the minimal stronger assertion.
 
-## 3. Что НЕ считать «тестом для галочки»
+## 3. Non-Defects (Skip)
 
-- Короткий и сфокусированный unit-тест, который проверяет один важный граничный кейс (например, пустой массив или нулевой делитель) с явным ожидаемым результатом.
-- Параметризованный `@Test(arguments: ...)` на маппер или форматтер с явными входными/выходными литералами.
+- Short, focused unit tests verifying a real boundary invariant (empty array, zero divisor, missing root field) against explicit expected literals.
+- Parameterized `@Test(arguments: ...)` tables over mappers/formatters with explicit input/output fixtures.

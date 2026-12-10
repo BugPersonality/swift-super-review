@@ -2,6 +2,42 @@ import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const REVIEW_SHARED_MODULES = [
+  "challenger-core.md",
+  "codex-harness.md",
+  "finding-template.md",
+  "freehand-harness.md",
+  "memory-read-contract.md",
+  "output-contract.md",
+  "phase0-profile.md",
+  "version-gates.md",
+] as const;
+
+export const SKILL_SHARED_MAP: Record<string, readonly string[]> = {
+  "swift-review": REVIEW_SHARED_MODULES,
+  "swift-defects": REVIEW_SHARED_MODULES,
+  "swift-design": REVIEW_SHARED_MODULES,
+  "swift-perf": REVIEW_SHARED_MODULES,
+  "swift-tests": REVIEW_SHARED_MODULES,
+  "swift-craft": [
+    "codex-harness.md",
+    "freehand-harness.md",
+    "memory-read-contract.md",
+    "phase0-profile.md",
+    "version-gates.md",
+  ],
+  "swift-learn": [
+    "phase0-profile.md",
+    "project-memory.md",
+    "version-gates.md",
+  ],
+  "swift-profile-init": [
+    "phase0-profile.md",
+    "project-memory.md",
+    "version-gates.md",
+  ],
+};
+
 function parseRootArg(argv: string[]): string {
   const idx = argv.indexOf("--root");
   if (idx !== -1 && argv[idx + 1]) {
@@ -23,6 +59,7 @@ export async function buildPlugin(root: string): Promise<{
   version: string;
   sharedFiles: string[];
   skillsUpdated: string[];
+  syncedBySkill: Record<string, string[]>;
 }> {
   const pkgPath = join(root, "package.json");
   const pkg = JSON.parse(await readFile(pkgPath, "utf8")) as {
@@ -45,10 +82,12 @@ export async function buildPlugin(root: string): Promise<{
   if (sharedFiles.length === 0) {
     throw new Error(`No markdown files found in ${sharedDir}`);
   }
+  const sharedFileSet = new Set(sharedFiles);
 
-  // 2. Sync shared/*.md into every skills/<skill>/references/shared/
+  // 2. Selectively sync shared/*.md into each skills/<skill>/references/shared/ per SKILL_SHARED_MAP
   const skillsDir = join(root, "skills");
   const skillsUpdated: string[] = [];
+  const syncedBySkill: Record<string, string[]> = {};
 
   if (await pathExists(skillsDir)) {
     const skillEntries = await readdir(skillsDir, { withFileTypes: true });
@@ -58,13 +97,27 @@ export async function buildPlugin(root: string): Promise<{
       .sort();
 
     for (const skillName of skillNames) {
+      const mappedShared = SKILL_SHARED_MAP[skillName];
+      if (!mappedShared) {
+        throw new Error(`Skill '${skillName}' is not declared in SKILL_SHARED_MAP.`);
+      }
+      const filesForSkill = [...mappedShared].sort();
+      for (const fileName of filesForSkill) {
+        if (!sharedFileSet.has(fileName)) {
+          throw new Error(
+            `Missing canonical shared module 'shared/${fileName}' required by skill '${skillName}'.`,
+          );
+        }
+      }
+
       const targetSharedDir = join(skillsDir, skillName, "references", "shared");
       await rm(targetSharedDir, { recursive: true, force: true });
       await mkdir(targetSharedDir, { recursive: true });
 
-      for (const fileName of sharedFiles) {
+      for (const fileName of filesForSkill) {
         await copyFile(join(sharedDir, fileName), join(targetSharedDir, fileName));
       }
+      syncedBySkill[skillName] = filesForSkill;
 
       // Sync SKILL.md frontmatter metadata.version with package.json when present
       const skillMdPath = join(skillsDir, skillName, "SKILL.md");
@@ -118,6 +171,7 @@ export async function buildPlugin(root: string): Promise<{
     version: pkg.version,
     sharedFiles,
     skillsUpdated,
+    syncedBySkill,
   };
 }
 
@@ -126,6 +180,6 @@ if (isMain) {
   const root = parseRootArg(process.argv.slice(2));
   const result = await buildPlugin(root);
   console.log(
-    `Built swift-super-review ${result.version}: synced ${result.sharedFiles.length} shared file(s) into ${result.skillsUpdated.length} skill(s) [${result.skillsUpdated.join(", ")}] and updated Codex manifests.`,
+    `Built swift-super-review ${result.version}: synced ${result.sharedFiles.length} shared module(s) selectively into ${result.skillsUpdated.length} skill(s) [${result.skillsUpdated.join(", ")}] and updated Codex manifests.`,
   );
 }

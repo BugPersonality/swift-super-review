@@ -1,30 +1,30 @@
-# Линза: Module & Zone Coherence (`module-zone-coherence`)
+# Lens: Module & Zone Coherence (`module-zone-coherence`)
 
-Эта линза проверяет, что изменения вписываются в **реальную архитектуру каждой затронутой зоны** и не размывают границы между модулями в гетерогенном iOS-репозитории (где в одном приложении сосуществуют BDUI, нативный SwiftUI, MVVM/TCA/VIPER и легаси UIKit).
+Verify that changes fit the **real architecture of each touched zone** and preserve module dependency boundaries in heterogeneous iOS codebases (coexisting BDUI, native SwiftUI MV/MVVM/TCA/VIPER, and legacy UIKit).
 
-## 1. Правило зонного соответствия (без архитектурного евангелизма)
+## 1. Per-Zone Conformance (Zero Architectural Evangelism)
 
-Определите по карте зон из Phase 0, к какой зоне относится каждый файл диффа, и сверьте его **только с правилами этой зоны**:
+Resolve each file's zone from Phase 0 `Zone Map` and active semantic rules in [memory read contract](../shared/memory-read-contract.md), judging it strictly against its own zone:
 
-- **Зона BDUI (Server-Driven UI):**
-  - Соблюдена ли принятая в модуле схема `DTO/Schema → Mapper/Parser → ViewModel/State (если используется) → Widget View` и регистрация виджетов/экшенов?
-  - Не нарушена ли изоляция: экранные фичи не должны тащить свои доменные типы внутрь общего `BDUI/Core` или `BDUIComponents`.
-  - Новые действия/навигация оформлены через существующий механизм `ActionHandler` / `Router`, а не через обходной синглтон или прямой вызов UIKit-контроллера из виджета.
-- **Зона нативного SwiftUI (MV / MVVM / TCA / VIPER / Clean):**
-  - В **MVVM-модуле:** не тащить TCA-подобные монолитные редьюсеры или, наоборот, выносить доменную логику прямо во View вопреки соседям.
-  - В **TCA-модуле:** побочные эффекты идут через `Effect` и `@Dependency`, не заводятся параллельные `ObservableObject`/синглтоны в обход `Store`.
-  - В **MV-модуле:** не плодить искусственные `ViewModel`-прокладки на каждый простой экран вопреки стилю модуля.
-  - **Запрещено:** критиковать сам выбор архитектуры модуля («MVVM устарел, перепишите на MV» или «оберните MV в ViewModel»).
-- **Зона легаси UIKit / гибрид:**
-  - Уважайте существующий граф переходов (`Coordinator` / `Router` / `UINavigationController`). Не смешивайте два несовместимых механизма навигации в одном потоке без явной точки стыка (например, скрытый `NavigationStack` внутри `UINavigationController`, дающий двойной navigation bar).
+- **`bdui` zone:**
+  - Preserve the module's `DTO/Schema → Mapper/Parser → ViewModel/State → Widget View` flow and widget/action registration.
+  - Keep screen-specific domain types out of shared `BDUI/Core` or `BDUIComponents`.
+  - Route actions and navigation through the existing `ActionHandler` / `Router` rather than global singletons or direct UIKit controller calls from a widget.
+- **`native-swiftui` zone (MV / MVVM / TCA / VIPER / Clean):**
+  - *MVVM:* keep domain logic out of `View`; avoid introducing parallel TCA-style reducers.
+  - *TCA:* run side-effects via `Effect` and `@Dependency`; avoid stray `ObservableObject`s or singletons bypassing `Store`.
+  - *MV:* avoid artificial single-screen `ViewModel` wrappers contradicting sibling screens.
+  - Never criticize the module's chosen architecture itself.
+- **`uikit-hybrid` zone:**
+  - Respect the existing `Coordinator` / `Router` / `UINavigationController` graph; flag nested `NavigationStack` inside `UINavigationController` producing double navigation bars or split ownership.
 
-## 2. Границы модулей и направление зависимостей
+## 2. Module Boundaries & Dependency Direction
 
-1. **Утечка UI-фреймворков в нижние слои:** импорт `SwiftUI` или `UIKit` в `Domain`, `CoreModels`, `Networking`, `Analytics` ради одного вспомогательного типа (`Color`, `CGFloat`, `UIImage`) вместо платформо-независимого токена/модели.
-2. **Незапланированные связи между feature-модулями:** прямой импорт `FeatureA` из `FeatureB` вместо взаимодействия через общий интерфейс/контракт/роутер (согласно `Package.swift` / `Project.swift` / `ARCHITECTURE.md`).
-3. **Утечка деталей реализации наружу модуля:** лишний `public` у внутренних хелперов, DTO или implementation-деталей (что расширяет поверхность API и усложняет дальнейшие правки).
-4. **Скрытые глобальные синглтоны (`.shared`) в новом коде:** обращение к глобальным сервисам напрямую внутри бизнес-логики, если в данном модуле зависимости передаются через `init` / DI-контейнер / `@Dependency` / `@Environment`.
+1. **UI framework leakage into lower layers:** Importing `SwiftUI` or `UIKit` inside `Domain`, `CoreModels`, `Networking`, or `Analytics` solely for `Color`, `CGFloat`, or `UIImage` instead of platform-agnostic tokens/models.
+2. **Unplanned feature-to-feature imports:** `FeatureB` directly importing `FeatureA` instead of using a shared interface/contract/router per `Package.swift`, `Project.swift`, or `ARCHITECTURE.md`.
+3. **Excessive `public` API surface:** Marking internal helpers, DTOs, or implementation details `public` without an external module caller.
+4. **Hidden `.shared` singletons:** Calling global singletons directly inside business logic in a module that injects dependencies via `init`, DI container, `@Dependency`, or `@Environment`.
 
-## 3. Обязательная трассировка
+## 3. Proof Requirement
 
-Для каждого замечания приведите: (1) затронутый файл и строки, (2) подтверждённую зону модуля (ссылка на `.super-review/profile.md`, `AGENTS.md`, `Package.swift`/`Project.swift` или 2+ соседних файла), (3) конкретную нарушенную границу и минимальное исправление в рамках текущей архитектуры.
+Cite: (1) offending file and lines, (2) confirmed module zone (`profile.md`, `active_rules_inline`, `Package.swift`/`Project.swift`, or concrete sibling files), and (3) the violated boundary plus the minimal fix within the module's current architecture and `ios_min` ([version gates](../shared/version-gates.md)).

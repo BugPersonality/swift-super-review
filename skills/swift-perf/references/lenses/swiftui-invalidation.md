@@ -1,36 +1,25 @@
-# Линза: SwiftUI Invalidation (`swiftui-invalidation`)
+# Lens: SwiftUI Invalidation (`swiftui-invalidation`)
 
-Ищите каскады перерисовок `body`, дорогую работу внутри `View.init`/`body` и избыточные подписки состояния, приводящие к просадкам кадров (60/120 Hz). Строго соблюдайте `ios_min` из Phase 0.
+Find `View.body` invalidation cascades, expensive work inside speculative `View.init`/`body`, and over-broad state subscriptions that drop frames on hot UI paths. Respect `ios_min` in [version gates](../shared/version-gates.md).
 
-## 1. Каскады инвалидации состояния `[All iOS / iOS 15+]`
+## 1. Baseline Invalidation Traps (`[All iOS / iOS 15+]`)
 
-1. **Чтение часто меняющегося состояния в корневом `View`:**
-   - Корневой экран читает таймер, прогресс скролла, строку поиска или часто тикающее `@Published`-свойство в своём `body`, заставляя SwiftUI пересоздавать и диффать *все* дочерние поддеревья.
-   - **Исправление:** выносить часто меняющийся фрагмент в отдельную `struct` subview (каждая `View` — граница инвалидации).
-2. **Широкий broadcast `ObservableObject` (`[iOS 15+]`):**
-   - Один монолитный `ObservableObject` хранит 10+ разнородных `@Published` полей (поиск, баннер, таймер, список, состояние попапа), и каждая ячейка/секция держит `@ObservedObject var vm` — изменение одного флага перерисовывает весь экран.
-   - Передача `vm.favorites.contains(item.id)` через общий `ObservableObject` в каждую строку списка инвалидирует **все** видимые строки при клике на одну; передача примитива `let isFavorite: Bool` позволяет POD-diff SwiftUI пропустить неизменившиеся строки.
-3. **Высокочастотный `@Environment`:**
-   - Проброс scroll offset, геометрии клавиатуры, таймера или прогресса анимации через `.environment(...)` / `.environmentObject(...)` инвалидирует всё поддерево ниже точки инъекции.
-4. **Спекулятивный `View.init` и тяжёлый `body`:**
-   - SwiftUI вызывает `View.init()` спекулятивно (включая внеэкранные элементы). Ловите в `init` и `body`:
-     - аллокацию `DateFormatter()`, `NumberFormatter()`, `ISO8601DateFormatter()`, `NSRegularExpression` (сотни микросекунд на каждый рендер — используйте кешируемый статический форматтер или `.formatted(...)` `[iOS 15+]`);
-     - инлайновые `items.filter { ... }.sorted { ... }` / `map` с тяжёлой логикой внутри `ForEach` или `body` — повторная работа `O(N log N)` при любом несвязанном изменении состояния;
-     - чтение диска, `Bundle`, `UserDefaults` или сборку больших `AttributedString` в `body` ячейки.
-5. **`AnyView` на горячем пути:**
-   - Использование `AnyView` внутри `ForEach`, списков или BDUI-рендереров стирает статический тип, мешает структурному диффингу SwiftUI и вызывает пересоздание поддерева. (Если это BDUI-реестр — проверьте, можно ли заменить на `@ViewBuilder switch` по enum-типу виджета без потери модульности.)
+1. **High-frequency reads in a parent `View`:** Reading timers, scroll offsets, search input, or rapidly changing `@Published` properties in a root `View.body` re-evaluates every child subtree. Isolate rapidly changing fragments into dedicated `private struct` subviews (each `View` is an invalidation boundary).
+2. **Monolithic `ObservableObject` fan-out:** One `ObservableObject` aggregating unrelated `@Published` fields observed across every row/section redraws the whole screen on a single flag flip. Passing `vm.favorites.contains(item.id)` via a shared object into every row invalidates all visible rows when one favorite toggles — pass scoped primitives (`let isFavorite: Bool`) so SwiftUI's POD diff skips unchanged rows.
+3. **High-frequency `@Environment`:** Propagating scroll offset, keyboard geometry, timer ticks, or animation progress via `.environment(...)` / `.environmentObject(...)` invalidates the entire subtree beneath injection.
+4. **Speculative `View.init` & heavy `body` work:** SwiftUI invokes `View.init()` speculatively even for off-screen rows. Flag inside `init` or `body`:
+   - allocating `DateFormatter()`, `NumberFormatter()`, `ISO8601DateFormatter()`, `NSRegularExpression`, or `JSONDecoder()` per render (use cached static formatters or `.formatted(...)` `[iOS 15+]`);
+   - inline `O(N log N)` `.filter { ... }.sorted { ... }` or heavy mapping inside `ForEach`/`body` on changing collections;
+   - synchronous disk/`Bundle`/`UserDefaults` reads or large `AttributedString` construction inside repeating cells.
+5. **`AnyView` on hot paths:** Type-erasing dynamic rows inside `ForEach`, lists, or scrolling BDUI feeds defeats static structural diffing and causes subtree rebuilds (respect BDUI registry constraints; suggest `@ViewBuilder switch` only where modularly compatible).
 
-## 2. Версионно-гейтированные проверки (ПРИМЕНЯТЬ ТОЛЬКО ПРИ ВЫПОЛНЕНИИ ГЕЙТА!)
+## 2. Version-Gated Checks (Verify `Project Profile` First!)
 
-- **`[iOS 17+]` Скрытые подписки `@Observable`:**
-  - Чтение целого массива/словаря или computed-свойства, обращающегося к множеству stored-полей `@Observable`-модели внутри `body` строки, подписывает строку на все эти поля.
-  - Чтение `vm.favorites.contains(item.id)` из общего `@Observable` при каждом изменении `Set` по-прежнему инвалидирует все видимые строки.
-- **`[iOS 26+]` Liquid Glass GPU overdraw и `GlassEffectContainer`:**
-  - `.glassEffect()` внутри строк `List` / `LazyVStack` (тяжёлый двойной blur + GPU overdraw на скролле).
-  - Один гигантский `GlassEffectContainer`, оборачивающий несвязанные или большие области экрана (постоянный пересчёт рефракции/морфинга при скролле).
+- **`[iOS 17+]` Hidden `@Observable` subscriptions:** Reading a whole collection (`vm.favorites.contains(item.id)`) or a computed property that touches multiple stored `@Observable` fields inside a row's `body` subscribes every visible row to every mutation of that collection/field set.
+- **`[iOS 26+]` Liquid Glass GPU overdraw:** `.glassEffect()` on scrolling `List`/`LazyVStack` rows (double blur + GPU overdraw per frame) or one oversized `GlassEffectContainer` wrapping unrelated or scrolling regions.
 
-## 3. Защита от ложных срабатываний (Закон Амдала)
+## 3. Amdahl False-Positive Guardrails
 
-- **НЕ предлагайте** слепо вешать `: Equatable` + `.equatable()` на каждую `View` — без доказанного дорогого diffing это карго-культ, ведущий к багам «залипшего» UI при забытом поле в `==`.
-- **НЕ отмечайте** `filter`/`sorted` на коллекции из 3–5 константных элементов на статичном экране без частых обновлений.
-- **НЕ предлагайте** мигрировать `ObservableObject` на `@Observable`, если `ios_min < 17.0`!
+- Never demand blanket `: Equatable` + `.equatable()` on `View` structs (introduces stale-UI bugs when fields are added later).
+- Ignore `.filter`/`.sorted` on small constant collections inside static screens.
+- Never suggest migrating `ObservableObject` to `@Observable` when `ios_min < 17.0`.

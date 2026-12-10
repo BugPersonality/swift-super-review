@@ -1,81 +1,48 @@
-# Рубрика дистилляции (`$swift-learn`)
+# Distillation Rubric (`$swift-learn`)
 
-Единый фильтр качества для всех режимов (`bootstrap`, `from-diff`, `from-mr`, `note`, `compact`, а также Inline Compound Hook в `$swift-review`/`$swift-craft`). Цель — держать `~/.codex/swift-craft/<project-slug>/taste-rules.md` и `gotchas.md` острыми и компактными, чтобы обучение делало код **проще и ближе к командным MR**, а не превращало его в раздутый нейрослоп.
+Quality bar for every `$swift-learn` mode (`bootstrap`, `from-diff`, `from-mr`, `note`, `compact`, `rebuild`). Memory exists to make generated Swift code simpler, cleaner, and aligned with real team MR gates — never noisier or overfitted to one ticket.
 
-Совместно с [локальной памятью проекта](shared/project-memory.md) и [матрицей версий](shared/version-gates.md).
+Use alongside [project-memory.md](shared/project-memory.md), [version-gates.md](shared/version-gates.md), and [memory-templates.md](../assets/memory-templates.md).
 
-## 1. Фильтр «Сигнал vs Шум» (Signal vs Noise)
+## 1. The 3rd-Widget Test
 
-### Сигнал — превращаем в правило `taste-rules.md` (или запись в `components-index.md` / `exemplars.md`)
+Run every candidate change, MR remark, or note through this filter before proposing a new rule:
 
-Записывайте только **переиспользуемые структурные и стилистические решения**, которые пригодятся минимум на 3+ будущих задачах в этом проекте:
+1. **Check existing memory first:** scan all existing entries in `taste-rules.md` and `gotchas.md` across every tag. If a rule already expresses the principle but failed to fire because its `Scope` was too narrow (e.g., locked to specific filenames) or its `Boundary` left a loophole, propose **widening or clarifying that existing rule** rather than creating a duplicate.
+2. **Discard one-off task contracts and noise:** drop anything that will not transfer cleanly to future work:
+   - Single-ticket business contracts (e.g., "PromoBanner requires non-empty `title`", specific copy, feature flags, promo URLs, one-off layout numbers). Those belong in the task plan, never in permanent memory.
+   - Generic repository overviews or obvious conventions immediately visible in any sibling file.
+   - Mechanical formatting and rules already enforced by `.swiftlint.yml`, `.swiftformat`, `.swift-format`, or `.editorconfig`.
+   - Ordinary typos, missing imports, or one-off compile fixes.
+   - Rules that push speculative defensive clutter (`guard`/`if` fallbacks for impossible internal states, 1-impl protocols, wrapper sprawl). Validate strictly at system boundaries (external API/BDUI JSON, deep links, raw user input, migrations); inside application layers, trust Swift types.
+   - Anything violating `ios_min` or platform constraints in [version-gates.md](shared/version-gates.md).
+3. **Generalize incident → transferable principle (`Из правки → Принцип`):** lift the concrete edit into an architectural principle that will fire cleanly on a **3rd unseen widget or feature in another package with completely different filenames**. Never hardcode today's widget or screen name into `Scope` or `Rule`.
+4. **Show transparent Russian abstraction diff (`Из правки → Принцип`):** before saving, show how each concrete edit was lifted into a reusable principle alongside a brief line listing discarded one-off items, so the user can approve or tighten the generalization in seconds.
 
-- **Упаковка DTO / моделей:** как организованы `Response`/`Request` и вложенные модели (например, 1 корневой `Response` + `private extension` вместо россыпи верхнеуровневых файлов/структур), стратегия дефолтов и fallback-декодинга.
-- **Границы ответственности слоёв:** что строго запрещено внутри `View.body` (бизнес-логика, форматирование дат/сумм, сетевые вызовы, дублирующий `@State`), куда уходит маппинг (`ViewModel`, `Mapper`, `ViewState`).
-- **Структура и порядок внутри файла:** порядок секций `// MARK:`, вынос подвью в `private extension`, стиль DI и фабричных методов.
-- **BDUI-контракты:** обработка неизвестных виджетов/экшенов (`case unknown`), стабильные ID с бэкенда, отсутствие сайд-эффектов в декодере и рендерере.
-- **Переиспользование компонентов:** какой готовый компонент из `DesignSystem`/`SharedUI`/`BDUI/Core` использовать вместо самописных кнопок, шиммеров, бейджей и модификаторов (плюс добавление в `components-index.md`).
-- **Анти-выдумки AI и границы скоупа:** отказ от протоколов с 1 реализацией, запрет на экранно-специфичные булевы флаги в общих компонентах, запрет на попутные правки соседних строк.
-- **Тестовые конвенции:** структура тестов, нейминг фикстур/стабов, запрет на бессмысленные тесты-заглушки.
+## 2. Abstract Semantic Rule Format
 
-### Шум и Slop-Триггеры — НЕ записываем в `taste-rules.md`
+Preserve the 5 backward-compatible filenames in `~/.codex/swift-craft/<project-slug>/` (`profile.md`, `taste-rules.md`, `exemplars.md`, `components-index.md`, `gotchas.md`) and assign each rule in `taste-rules.md` to exactly one of the 9 canonical tags:
 
-Немедленно отбрасывайте при анализе диффов, MR и истории (фильтр **ETH Zurich + Anti-Slop**):
+`[dto]` · `[bdui-widget]` · `[swiftui-view]` · `[uikit-hybrid]` · `[architecture]` · `[reuse]` · `[scope]` · `[naming]` · `[tests]`
 
-- **Обзоры репозитория и очевидные факты из соседних файлов:** если паттерн и так виден за 1 взгляд на файл-эталон (например, «используй SwiftUI», «проект модульный»), его запись только тратит токены и провоцирует переисследование.
-- **Правила, провоцирующие нейрослоп и нарушающие System Boundary Rule:** абстрактные «всегда добавляй защитные проверки», «всегда оборачивай в протокол/менеджер», «предусматривай fallback внутри View/VM на всякий случай» — такие записи заставляют модель лепить лишние `guard`/`if` внутри слоёв приложения. Валидация уместна **только на системных границах** (внешний BDUI/API JSON, диплинки, сырой ввод пользователя, миграции); внутри приложения доверяем типам Swift.
-- **Переобучение (Local Overfitting):** частный хак из одного экрана/модуля без узкого `applies_to:`, который сломает другие модули репозитория.
-- **Разовая бизнес-логика тикета:** конкретные тексты/локализации, названия фич-флагов, конкретные URL-пути, бизнес-условия одной акции или экрана.
-- **Разовые визуальные константы:** единичные `padding(13)` или цвета конкретного макета (если это не системный токен из `DesignSystem`).
-- **Зона детерминированных линтеров и форматтеров:** отступы, запятые, сортировка импортов, длина строки и любые правила, которые уже включены в `.swiftformat`, `.swift-format`, `.editorconfig` или `.swiftlint.yml`.
-- **Обычные баги и опечатки:** забытый `import`, опечатка в идентификаторе, случайно оставленный `print`, разовая починка падения компиляции.
-- **Чужой стиль (кроме принятых MR-блокеров):** паттерны из чужих коммитов в `bootstrap` (в `from-mr`, напротив, замечания коллег ценны именно как командный MR-гейт, если они были приняты и повторяются).
-- **Нарушение `ios_min` Hard Target Lock:** любые рекомендации, требующие runtime API выше `ios_min` проекта ([version-gates.md](shared/version-gates.md)).
+Structure every rule with semantic intent rather than filename allowlists:
 
----
+- **`Scope:`** semantic architectural zone + code role (e.g., `bdui · widget DTO→ViewState mappers`, `bdui · SwiftUI layout spacing from server payloads`, `bdui · clickable widget ViewModels / action handlers`). Never write a filename allowlist; cite a concrete module path only as a rare exception for an isolated legacy module.
+- **`Rule:`** positive target + engineering why in one clear directive.
+- **`Boundary:`** when NOT to apply and what overrides. Use `Boundary` both to protect other zones (e.g., native SwiftUI/UIKit modules) and to close real loopholes — explicitly state that a generic numeric type in a proto/DTO schema (`int32`/`Int`) never overrides DesignSystem spacing/style token rules unless an explicit product spec or confirmed backend payload requires raw values.
+- **`Anchor:`** *(optional)* one live repo file or symbol as an illustration — illustrative only, never a matching filter.
+- **Positive Swift snippet** *(optional)*: concise, idiomatic Swift code obeying `ios_min` ([version-gates.md](shared/version-gates.md)). **Hard ban:** keep Swift snippets strictly positive-only — never embed negative/forbidden code or commented-out anti-patterns inside fenced Swift blocks.
+- **`Pitfall:`** *(optional)* one concise prose line **only** when a failure mode is non-obvious from `Rule` + `Boundary` (e.g., `mapped.count == raw.count` hiding an entire widget when a single lossy list item fails). Omit when `Rule` + `Boundary` already make the target unambiguous.
+- **Metadata:** `added: YYYY-MM`, plus `source: MR #...` whenever distilled from team review.
 
-## 2. Канонические теги (1 правило = ровно 1 тег)
-
-Используйте **только** канонические теги из [project-memory.md](shared/project-memory.md) — не придумывайте синонимы:
-
-| Тег | Что сюда относится |
-| :--- | :--- |
-| `[dto]` | Сетевые модели, `Decodable`/`Encodable`, структура `Response`, маппинг DTO → Domain/UI. |
-| `[bdui-widget]` | Серверные виджеты, декодинг неизвестных типов/экшенов, реестр BDUI, рендер серверных блоков. |
-| `[swiftui-view]` | Гигиена `View.body`, разбиение подвью, `@State`/`@StateObject`/`@ObservedObject`, модификаторы. |
-| `[uikit-hybrid]` | `UIViewController`, `UIHostingController`, `UIViewRepresentable`, `Coordinator`, AutoLayout/делегаты. |
-| `[architecture]` | Границы `View` / `ViewModel` / `Mapper` / `UseCase` / `Coordinator`, DI, поток данных, конкурентность. |
-| `[reuse]` | Использование готовых компонентов `DesignSystem`/`SharedUI`/`BDUI/Core`, защита общих API от leaky flags. |
-| `[scope]` | Анти-оверинжиниринг, запрет на 1-impl протоколы и попутные правки вне задачи. |
-| `[naming]` | Именование типов, методов, `// MARK:` секций, файловая структура. |
-| `[tests]` | Конвенции юнит-/снапшот-тестов, стабы, фикстуры, асинхронные проверки (с учётом запрета Exit Tests на iOS). |
-
----
-
-## 3. Обязательный формат правила — Affirmative Reflex (Анти-«Розовый слон», лимит ~12 строк)
-
-В механизме attention трансформеров нет логического отрицания: **многострочные блоки плохого кода (`// ❌ ...`) внутри памяти активируют запрещённые токены и заставляют модель воспроизводить именно их**. Поэтому каждое правило в `taste-rules.md` пишется **утвердительно** — **только позитивный Swift-сниппет** (5–10 строк) + 1 короткая текстовая строка `❌ Вместо:` (без примера плохого кода), узкий `applies_to:` и метаданные `added: YYYY-MM` (весь блок ≤ ~12 строк):
+### Examples
 
 ````markdown
-### <Короткое утвердительное название правила>
-- **applies_to:** `**/*Response.swift` *(узкая маска пути/суффикса против переобучения)*
-- ✅ <Утвердительная директива: КАК писать — 1 конкретная строка>
-- ❌ Вместо: <1 короткая текстовая строка, без блока плохого кода>
-```swift
-// ТОЛЬКО позитивный эталонный Swift-сниппет (5–10 строк, строго под ios_min)
-```
-- **added:** `2026-12` · **Эталон:** `path/to/GoldenFile.swift` *(опц.)* · **source:** `MR #412` *(если из MR)*
-````
-
-### Примеры хороших правил
-
-**Пример 1 (тег `[dto]`):**
-
-````markdown
-### Один корневой Response + вложенные типы в `private extension`
-- **applies_to:** `**/*Response.swift`, `**/*DTO.swift`
-- ✅ Объявлять один корневой `struct ...Response: Decodable`, а вложенные DTO складывать в `private extension`.
-- ❌ Вместо: россыпи из 5–6 верхнеуровневых структур/файлов на один ответ API.
+### One root Response with nested models in `private extension`
+- **Scope:** `networking & bdui · Decodable API/widget response DTOs`
+- **Rule:** Declare one root `struct ...Response: Decodable` and group nested sub-models in a `private extension` to keep the module namespace clean and co-locate payload types.
+- **Boundary:** Applies to feature-scoped responses; promote a model to top-level only when reused across multiple endpoints or packages.
+- **Anchor:** `Features/Profile/Data/ProfileResponse.swift`
 ```swift
 struct ProfileResponse: Decodable {
     let header: Header
@@ -90,49 +57,25 @@ private extension ProfileResponse {
 - **added:** `2026-12` · **source:** `MR #412`
 ````
 
-**Пример 2 (тег `[swiftui-view]`):**
-
 ````markdown
-### Подготовка строк и состояний в `ViewModel` / `ViewState`, чистый `View.body`
-- **applies_to:** `**/*View.swift`
-- ✅ Подготавливать готовые строки и флаги в `ViewModel` / `ViewState`; `View` только рендерит и шлёт интенты.
-- ❌ Вместо: `NumberFormatter`, бизнес-ветвлений и лишних защитных `guard` прямо в `body`.
-```swift
-struct OrderRowView: View {
-    let state: OrderRowViewState
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            Text(state.formattedTotal)
-        }
-    }
-}
-```
+### Map server spacing fields to DesignSystem tokens
+- **Scope:** `bdui · SwiftUI layout spacing from server payloads`
+- **Rule:** Map server-driven padding and spacing fields to DesignSystem token helpers (e.g., `.dsPadding(...)` / `DSSpacing`) so widget rhythm stays aligned with the design system.
+- **Boundary:** A generic `int32`/`Int` field in proto/DTO never permits raw `.padding(CGFloat(...))`; use raw values only when an explicit product spec, Figma, or confirmed backend payload mandates arbitrary pixel offsets. Does not apply outside DesignSystem-backed views.
+- **Anchor:** `Modules/BDUI/Widgets/PromoBanner/PromoBannerWidgetView.swift`
 - **added:** `2026-12`
 ````
 
----
+## 3. Incremental Patch Discipline & Cross-Tag Coherence
 
-## 4. Лимиты, дедупликация и политика эскалации
+- **Incremental patches by default:** in `from-diff`, `from-mr`, and `note`, apply surgical additions, merges, or targeted replacements to `taste-rules.md` and `gotchas.md` — never silently drop previously confirmed rules or `source: MR #...` provenance. Full rewrites happen only in explicit `rebuild` with a transparent Russian migration report.
+- **Cross-tag conflict check:** before proposing any rule, inspect **all** tags in `taste-rules.md` and `gotchas.md` for contradictions across zones. Merge overlapping rules, replace superseded preferences openly, or disambiguate via `Scope` / `Boundary`.
+- **Keep tags lean:** treat stale, overfitted, or friction-inducing rules like dead code. When a tag grows crowded or rules overlap, consolidate or revoke low-value entries rather than piling on new lines.
 
-### Лимит извлечения за один проход (`from-diff`)
-- Из одного ручного диффа дистиллируйте **1–3 правила максимум**. Если хочется записать 6 правил — значит, часть из них шум или одно корневое правило, разбитое на мелочи. Объедините их до 1–3 самых ценных.
+## 4. Escalation Ladder (Chronically Violated Rules)
 
-### Правило дедупликации, CMI-проверка конфликтов и ACE Micro-Delta (Zero Context Collapse)
-При любом обновлении `taste-rules.md` или `gotchas.md` **запрещено переписывать файл целиком с нуля** — применяйте только точечные микро-дельты и проверяйте, что ранее сохранённые правила не были случайно удалены. Перед добавлением любого правила выполните **CMI Conflict Check** — проверьте **все теги `taste-rules.md` и `gotchas.md`** на противоречия между модулями (при конфликте сузьте `applies_to:` или отзовите устаревшее правило), затем проверьте совпадения внутри того же тега:
-1. **Дубль:** правило уже выражено тем же смыслом → **не добавлять**.
-2. **Уточнение / пересечение:** новое правило конкретизирует старое → **объединить в одно** более чёткое утвердительное правило (сохраняя лимит ≤ 12 строк).
-3. **Смена вкуса / противоречие:** пользователь изменил подход → **заменить старое правило новым**, явно показав замену в русском diff.
+When generated code repeatedly breaks an active rule, escalate in order:
 
-### Жизненный цикл, отзыв правил (Revocation) и жёсткий бюджет тега (Anti-Bloat)
-- **Максимум 10–12 правил на один канонический тег** (оптимум: 5–8 правил).
-- **Дата и отзыв (`added: YYYY-MM`):** каждое правило имеет `added: YYYY-MM`. Если правило устарело, стало конфликтовать с новыми модулями или создаёт защитное трение при генерации — **отзывайте и удаляйте (Revoke)** его в `$swift-learn compact`, как мёртвый код.
-- При достижении лимита добавление нового правила допускается **только** одновременно со слиянием двух перекрывающихся записей либо отзывом наименее полезного правила.
-
-### Политика эскалации для повторяющихся нарушений
-Если текстовое правило в `taste-rules.md` всё равно регулярно нарушается при генерации:
-
-1. **Уровень 1 — Конкретный сниппет:** убедитесь, что в правиле есть однозначный `❌ / ✅` контраст и короткий Swift-сниппет, а не абстрактное пожелание («пиши чисто»).
-2. **Уровень 2 — Привязка к живому Golden Exemplar:** найдите лучший живой файл пользователя в репозитории, добавьте его в `exemplars.md` и впишите строку `- **Эталон:** path/to/File.swift` прямо в правило. Живой эталон, который `$swift-craft` обязан прочитать перед правкой, работает кратно надёжнее абстрактного текста.
-3. **Уровень 3 — Детерминированное правило линтера:** если нарушение носит синтаксический/механический характер (запрещённый модификатор, паттерн имён, запрет конкретного вызова), предложите пользователю в чате готовый блок `custom_rules` для `.swiftlint.yml` (**не редактируйте `.swiftlint.yml` в репо самостоятельно!**). После того как пользователь включит правило в линтере, удалите дубликат из `taste-rules.md` при следующем `compact`.
+1. **Positive snippet + tighter `Boundary`:** replace vague prose with a concrete positive Swift snippet (obeying `ios_min`) and explicitly close the loophole in `Boundary`.
+2. **Golden Exemplar `Anchor:`:** add the user's cleanest live repo file to `exemplars.md` and reference it in the rule's `Anchor:` so `$swift-craft` opens a real exemplar before editing.
+3. **Deterministic linter handoff:** for syntactic or mechanical rules (banned modifiers, forbidden calls, naming patterns), output a ready-to-paste `.swiftlint.yml` `custom_rules` snippet in chat for the user to adopt manually (**never edit `.swiftlint.yml` inside the work repo**), then remove the prose duplicate during `compact`.

@@ -1,32 +1,34 @@
-# Линза: Reuse & Shared Blast Radius (`reuse-and-shared-blast-radius`)
+# Lens: Reuse & Shared Blast Radius (`reuse-and-shared-blast-radius`)
 
-Эта линза работает в две противоположные стороны: она ловит **велосипеды** там, где в проекте уже есть готовый компонент, и одновременно защищает **общие компоненты** от непрошенных правок и скрытого blast radius.
+Enforce two-sided discipline: reuse existing mappers, models, DesignSystem tokens, and UI components instead of reinventing them, and guard shared modules against unrequested edits with wide callsite blast radius.
 
-## Часть A: Велосипеды вместо готового компонента (Reinvented Components)
+## Side A — Reinvented Mappers, Tokens & UI Components
 
-1. **Где искать аналоги:** используйте `shared_ui_roots` из Phase 0 (`DesignSystem`, `CoreUI`, `SharedUI`, `Components`, `Extensions`, `BDUI/Components`, `UIKitComponents` и т.д.).
-2. **Что проверять в диффе:**
-   - Новые кастомные кнопки, бейджи, чипы, тосты, лоадеры, шиммеры, скелетоны, алерты, боттомшиты, инпуты, карточки.
-   - Кастомные цвета (`Color(hex: ...)`, `Color(red:...)`), шрифты (`Font.system(size: ...)`), отступы, радиусы и тени там, где в `DesignSystem` есть готовые токены/стили.
-   - Повторная реализация утилит форматирования (валюты, даты, телефоны), модификаторов SwiftUI, расширений `View`/`String`/`Date`/`Collection` или BDUI-примитивов, уже существующих в общих модулях.
-3. **Жёсткое правило доказательства:**
-   - **ЗАПРЕЩЕНО** писать абстрактное «проверьте, нет ли готовой кнопки в DesignSystem».
-   - Замечание допустимо **ТОЛЬКО** если вы нашли и процитировали **точный путь, имя типа/модификатора и сигнатуру существующего компонента** в репозитории и показали, что он покрывает требования нового кода (включая совместимость с `ios_min`).
+Inspect newly added UI controls, modifiers, badges, cards, loaders, sheets, formatters, extensions, spacing/color/font values, and BDUI mappers/models against `Shared UI Roots` and `components-index.md`.
 
-## Часть B: Непрошенный рефакторинг общего компонента (Shared Blast Radius)
+### Separate Data/Mapper Compatibility from Visual Renderer Compatibility
+Check both layers independently before judging reuse:
+- **Data / Mapper / Model layer:** Reuse existing shared BDUI mappers and sub-element models even when the shared visual renderer does not match the design. Flag local reimplementations of a shared mapper/model whose contract already covers the payload.
+- **Visual Renderer / View / Token layer:** Check `DesignSystem` tokens (spacing, color, typography) and shared UI components, honoring `active_rules_inline` from [memory read contract](../shared/memory-read-contract.md) (a generic proto `int32`/`Int` field never overrides DesignSystem spacing/style token rules). Do **not** flag a local custom `View` for avoiding a shared visual renderer that adds unwanted visual chrome (background fill, padding, border) incompatible with the spec — inspect the renderer source first.
 
-Срабатывает на **каждый** файл из диффа, лежащий в общей папке (`DesignSystem`, `Core`, `Shared`, `Common`, `BDUI/Core`, базовые протоколы, общие сетевые/аналитические клиенты).
+### Hard Proof Rule (Side A)
+Emit a reuse finding **only** when quoting BOTH:
+1. The newly added code (`path:L..L`), AND
+2. The **exact existing repository path, symbol name, and signature/lines** showing it covers the requirement cleanly on `ios_min` ([version gates](../shared/version-gates.md)).
 
-1. **Обязательный поиск callsites:**
-   - Найдите все использования изменённого типа, метода, модификатора, стиля или BDUI-виджета по всему репозиторию.
-   - Зафиксируйте количество и ключевые пути затронутых экранов/модулей.
-2. **Что ловить:**
-   - **Протекающие флаги под один экран:** добавление в общий компонент параметров вроде `isCheckoutFlow: Bool`, `hideDividerForProfile: Bool`, `customTopPaddingForBanner: CGFloat?`, засоряющих общий API ради частного кейса.
-   - **Скрытая регрессия у других callers:** изменение дефолтных отступов, шрифтов, высоты, hit-area, анимации, цвета, порядка коллбеков, поведения при `nil`/пустой строке или логики декодинга общего BDUI-виджета, которое молча меняет другие экраны.
-   - **Лишняя правка общего кода вне задачи:** если `Task Scope Contract` не требует менять общий компонент, и частный кейс решается локальной обёрткой/конфигурацией на стороне фичи без правки `DesignSystem`/`Core`.
-   - **Breaking API churn:** переименование/удаление параметров или смена сигнатуры общего компонента с правкой десятков несвязанных файлов, когда достаточно было аддитивного расширения или локальной композиции.
+Never emit speculative advice like "check if DesignSystem already has a button".
 
-## Обязательная трассировка
+## Side B — Shared Component Blast Radius
 
-- Для части A: `[новый код: файл:строки]` + `[существующий аналог: файл:строки]` + почему аналог подходит без хаков.
-- Для части B: `[правка общего компонента: файл:строки]` + `[конкретные затронутые callsites: файл:строки]` + `[сверка с Task Scope Contract]` + конкретный сценарий регрессии или чистая локальная альтернатива.
+Triggered whenever the diff touches any file in `Shared UI Roots`, `DesignSystem`, `Core`, `Shared`, `Common`, `BDUI/Core`, or shared service/analytics clients.
+
+1. **Mandatory repo-wide callsite grep:** Find all usages of every modified public/internal symbol, default argument, layout constant, or BDUI primitive, recording callsite count and quoting affected screens/modules.
+2. **What to flag:**
+   - **Screen-specific leaky flags:** Feature-coupled parameters (`isCheckoutFlow: Bool`, `hideDividerForProfile: Bool`, `customTopPaddingForBanner: CGFloat?`) polluting a shared API instead of semantic tokens or a local feature wrapper.
+   - **Silent caller regressions:** Changes to defaults (padding, font, height, hit-area, animation, color, callback order, nil/empty handling, or BDUI decoding) that unexpectedly change other callers (trace at least one concrete caller).
+   - **Unnecessary shared edits / breaking API churn:** Modifying a shared component outside `Task Scope Contract` when a small local wrapper or additive extension solves the task with zero blast radius.
+
+## Proof Requirement
+
+- Side A: `[new code: file:lines]` + `[existing analog: file:lines]` + compatibility proof.
+- Side B: `[shared edit: file:lines]` + `[affected callsites: file:lines]` + `[Task Scope Contract check]` + concrete regression or local alternative.

@@ -1,39 +1,34 @@
-# Линза: BDUI & Data Boundaries (`bdui-and-data-boundaries`)
+# Lens: BDUI & Data Boundaries (`bdui-and-data-boundaries`)
 
-Ищите дефекты на границах данных: декодинг Server-Driven UI (BDUI) и REST/GraphQL ответов, небезопасные преобразования, индексные краши на серверных коллекциях, поломку диплинков и потокобезопасность Persistence.
+Find runtime failures at external data boundaries: BDUI/Server-Driven UI decoding and mapping, REST/GraphQL payloads, unsafe casts/indexing, deep links, date/money math, and persistence thread confinement.
 
-## 1. Декодинг и контракт BDUI / Server-Driven UI
+## 1. BDUI Contract & List Failure Granularity
 
-1. **Хрупкий декодинг неизвестных виджетов, экшенов и enum-значений:**
-   - Декодинг серверного списка компонентов (`[BDUIWidget]`) или действий (`[BDUIAction]`) через стандартный `enum ...: String, Decodable` **без** безопасного fallback-кейса (например, `.unknown`) и без изоляции ошибки одного элемента: один новый тип виджета с бэкенда валит декодинг **всего экрана**.
-   - **Обратная крайность (тихое глушение критических ошибок):** `try?` на корневой payload или обязательные поля контракта, из-за которого экран рисует пустое состояние вместо ошибки или молча теряет платёжный/критичный блок. Проверяйте, соответствует ли стратегия fallback контракту соседних BDUI-модулей!
-2. **Нестабильные или дублирующиеся ID из бэкенда:**
-   - Серверный `id` используется в `ForEach`, но модель при отсутствии `id` подставляет `UUID()` внутри `init(from:)` (ломает диффинг при каждом обновлении ответа) или склеивает неуникальный ключ (например, `widget.type`), вызывая коллизии состояния между двумя однотипными виджетами на одном экране.
-3. **Несогласованность схем и версий BDUI:**
-   - Добавлено новое обязательное (не-опциональное) поле в существующую BDUI-модель без значения по умолчанию при декодинге — ломает совместимость со старыми/кешированными ответами или A/B-ветками бэкенда.
-   - Обработка action/deeplink-маршрута игнорирует обязательные параметры или падает через force-unwrap `URL(string: raw)!`.
+Distinguish three separate BDUI contract cases — never conflate them:
 
-## 2. Безопасность границ данных в Swift `[All iOS]`
+1. **Widget root invariants:** Missing or empty required root contract fields (e.g., widget `type`, required `heading`, critical price/action root) invalidate the widget → drop/hide the widget (or surface an error matching sibling BDUI modules). Flag `try?` or meaningless defaults (`?? ""`, `?? 0`) on required root fields that silently render broken prices, empty CTAs, or dead links.
+2. **Individual list item validity (lossy lists):** Collection elements (`[BDUIWidget]`, cards, carousel items, action lists) must decode and map lossily (`@LossyArray` + `compactMap`) so one malformed element is skipped while valid elements render. Hide the widget **only when 0 valid items remain**. Flag whole-widget bailouts like `guard mapped.count == raw.count else { return nil }` that hide an entire widget because one item failed.
+3. **Forward-compatible `UNKNOWN` extra enum state:** Unknown backend widget types, action types, style tokens, or secondary/optional enum cases (e.g., `UNKNOWN` extra badge/status state) must degrade or skip cleanly while valid content/states remain — never equate an `UNKNOWN` secondary enum state with a missing required root field, and never throw across the entire screen decode.
 
-1. **Опасные краш-операторы на внешних данных:**
-   - Force-unwrap (`!`), `try!`, `as!` на данных из сети, БД, `UserDefaults`, `Bundle`, диплинков или UI-ввода.
-   - Непроверенное индексирование массивов (`items[0]`, `array[index]`) или `removeFirst()` на потенциально пустых коллекциях, пришедших с сервера или из пользовательского состояния.
-2. **Числовые, денежные и календарные дефекты:**
-   - Деление на ноль при расчёте прогресса/процентов/соотношения сторон (`width / height`, `current / total`) без гарда `> 0` → `NaN` / `inf`, ломающие SwiftUI layout (`CoreGraphics` NaN crash/warning).
-   - Использование `Double`/`Float` для денежных расчётов с округлением/сравнением на равенство там, где в модуле принят `Decimal` (или потеря точности копеек при конвертации).
-   - Парсинг серверных дат через `DateFormatter` без фиксированной `locale = Locale(identifier: "en_US_POSIX")` и `timeZone` — падает на устройствах с 12-часовым форматом или негригорианским календарём.
-   - Ошибочные допущения о единицах измерения (секунды vs миллисекунды в timestamp/таймаутах).
+Also check:
+- **Stable backend IDs:** Flag `UUID()` generated inside `init(from:)` when backend `id` is absent, or non-unique keys like `widget.type` causing `ForEach` state collisions across duplicate widgets.
+- **Backward-compatible schema updates:** Adding a new non-optional required property without a decoding fallback to an existing BDUI model breaks cached payloads and staged backend rollouts.
 
-## 3. Границы Persistence (`SwiftData`, `CoreData`, `GRDB`/`SQLite`)
+## 2. Swift External Data Boundaries (`[All iOS]`)
 
-1. **Потокопривязка контекстов и моделей (критичный краш / порча БД):**
-   - `[iOS 17+]` Передача живого `@Model` (`PersistentModel`) или `ModelContext` через границу актёра/задачи. Передавать можно только `PersistentIdentifier` с повторным чтением в целевом контексте.
-   - `[All iOS]` Использование `NSManagedObject` или `NSManagedObjectContext` вне его очереди (`perform` / `performAndWait`); передача `NSManagedObject` вместо `NSManagedObjectID`.
-2. **Нарушение транзакционности и целостности:**
-   - Частичная запись связанных сущностей вне единой транзакции (в GRDB/SQLite) или `try? context.save()`, молча теряющий ошибку записи и оставляющий в памяти несогласованное состояние.
-   - Миграция схемы/ключа кеша/UserDefaults без обработки старого формата, приводящая к крашу при обновлении приложения поверх существующих данных пользователя.
+- **Crash operators on untrusted data:** Force unwraps (`!`), `try!`, `as!`, unchecked indexing (`items[0]`, `array[i]`), or `removeFirst()` on external network, BDUI, persistence, `UserDefaults`, deep-link, or user-input data.
+- **Numeric, currency & date traps:**
+  - Division without a `> 0` guard (`width / height`, `current / total`) producing `NaN` / `inf` that breaks CoreGraphics/SwiftUI layout.
+  - `Double`/`Float` for money calculations or equality checks where the module uses `Decimal`.
+  - Server date parsing via `DateFormatter` without `Locale(identifier: "en_US_POSIX")` and fixed `timeZone` (fails on 12-hour or non-Gregorian user settings), or seconds-vs-milliseconds timestamp unit mismatches.
 
-## 4. Что НЕ считать дефектом
+## 3. Persistence Boundaries (`SwiftData`, `CoreData`, `GRDB`/`SQLite`)
 
-- Безопасный `URL(string: "https://...")!` на компиляционно-константных валидных строках, если проект не запрещает это в `.swiftlint.yml` (если запрещает — это зона SwiftLint).
-- Намеренное использование `fatalError` для недостижимых инвариантов программиста (например, `required init?(coder:)` в чисто кодовых `UIView`), если путь действительно не вызывается из IB/runtime.
+- **Actor/thread confinement:** Passing live non-`Sendable` `@Model` or `ModelContext` (`[iOS 17+]`) across actor/task boundaries instead of `PersistentIdentifier` + re-fetch; accessing `NSManagedObject` / `NSManagedObjectContext` off its queue (`perform`/`performAndWait`) or passing `NSManagedObject` instead of `NSManagedObjectID`.
+- **Transactional integrity & migrations:** Partial writes of related records outside one GRDB/SQLite transaction; `try? context.save()` silently discarding write failures; schema or cache-key migrations crashing on existing on-disk user data.
+
+## 4. Non-Defects (Skip)
+
+- Compile-time constant valid `URL(string: "https://...")!` (unless banned by configured `.swiftlint.yml`, which is linter-owned).
+- Unreachable programmer invariants like `required init?(coder:)` in purely programmatic `UIView` subclasses.
+- Unconfirmed theoretical backend payloads with no provider/backend/spec proof (route only as `no verdict` / Section 4 if uncertain; see [version gates](../shared/version-gates.md) and [memory read contract](../shared/memory-read-contract.md)).

@@ -1,21 +1,24 @@
 # Пример `taste-rules.md` (`~/.codex/swift-craft/<project-slug>/taste-rules.md`)
 
-> **Zero-footprint:** храните этот файл **вне рабочего репозитория** — по пути `~/.codex/swift-craft/<project-slug>/taste-rules.md` (генерируется и обновляется через `$swift-learn bootstrap`, `$swift-learn from-mr`, `$swift-learn` по вашему diff или `$swift-learn запомни ...`).
+> **Zero-footprint:** храните этот файл **вне рабочего репозитория** — по пути `~/.codex/swift-craft/<project-slug>/taste-rules.md` (создаётся и обновляется через `$swift-learn bootstrap`, `$swift-learn from-mr`, `$swift-learn`, `$swift-learn rebuild` или подтверждённый Batch Inline Learning Footer).
 >
-> **Правила гигиены памяти (Affirmative Reflex + Anti–Pink Elephant + ETH Zurich):**
-> - Пишите правила **утвердительно**: `✅` директива + 1 короткая текстовая строка `❌ Вместо:` + **только позитивный** Swift-сниппет (без многострочных `// ❌` блоков плохого кода, чтобы не активировать запрещённый паттерн в attention модели).
-> - Каждое правило имеет узкий `applies_to:` и `added: YYYY-MM` (плюс `source: MR #...`, если пришло из ревью).
-> - Навыки `$swift-craft` и `$swift-review` загружают **только совпавшие теги и `applies_to:`** (бюджет: **≤ 10–12 правил на тег**, устаревшее отзывается в `$swift-learn compact`).
-> - Любое правило здесь — это **Level 2 Policy**: оно **не может** нарушать `ios_min` Hard Target Lock (Level 1) или дублировать `.swiftlint.yml` / `.swiftformat`.
+> **Семантический формат правил v2.0.0 (`Scope / Rule / Boundary / Anchor`):**
+> - **`Scope`** задаёт архитектурную зону и роль кода (а не список имён файлов), чтобы правило срабатывало и на третьем новом виджете в другом пакете.
+> - **`Rule`** формулирует позитивную цель и инженерный смысл.
+> - **`Boundary`** фиксирует границы применимости и закрывает обходные лазейки (например, типовой `int32` в proto не отменяет токены DesignSystem).
+> - **`Anchor`** — необязательный живой ориентир в репозитории (иллюстрация, не фильтр).
+> - **`Pitfall`** и короткий **позитивный** Swift-сниппет под `ios_min` добавляются опционально (многострочный плохой код и `// ❌` внутри Swift-блоков запрещены).
+> - Любое правило здесь — **Level 2 Policy**: оно не переопределяет `ios_min` Hard Target Lock (Level 1) и не дублирует `.swiftlint.yml` / `.swiftformat`.
 
 ---
 
 ## `[dto]`
 
 ### 1. Один корневой `Response` + `private extension` для вложенных подмоделей
-- **applies_to:** `**/*Response.swift`, `**/*DTO.swift` · **added:** `2026-12` · **source:** `MR #412`
-- ✅ Объявляйте один корневой `Response` с `private` декодируемыми полями, складывайте подмодели в `private extension` того же файла (или `extension RootResponse`, если они нужны соседнему `Mapper.swift`) и отдавайте наружу `toDomain()`.
-- ❌ Вместо: россыпи из 5–6 верхнеуровневых структур `*Response` на один эндпоинт.
+- **Scope:** `networking · API response DTOs` · **added:** `2026-12` · **source:** `MR #412`
+- **Rule:** Объявляйте один корневой `Response` с `private` декодируемыми полями, складывайте вложенные подмодели в `private extension` того же файла (или `extension RootResponse`, если они нужны соседнему `Mapper.swift`) и отдавайте наружу `toDomain()` — так не засоряется публичное пространство имён модуля.
+- **Boundary:** Применяется к response-моделям конкретных эндпоинтов; общие доменные типы, переиспользуемые между несколькими фичами, выносятся в отдельный файл.
+- **Anchor:** `Modules/Features/Checkout/Data/CheckoutSummaryResponse.swift`
 
 ```swift
 struct CheckoutSummaryResponse: Decodable {
@@ -33,12 +36,11 @@ private extension CheckoutSummaryResponse {
     struct Badge: Decodable { let title: String; let style: String }
 }
 ```
-- **Эталон:** `Modules/Features/Checkout/Data/CheckoutSummaryResponse.swift`
 
 ### 2. Неизвестные серверные enum-значения на границе декодинга сводятся в `.unknown`
-- **applies_to:** `**/*DTO.swift`, `**/*Response.swift` · **added:** `2026-12`
-- ✅ На внешней границе JSON-декодинга предусматривайте `case unknown` через `init(from:)`, чтобы новое значение бэкенда не роняло экран.
-- ❌ Вместо: строгого `String, Decodable` enum без fallback на границе ответа API.
+- **Scope:** `networking & bdui · external Decodable enums` · **added:** `2026-12`
+- **Rule:** На внешней границе JSON/proto-декодинга предусматривайте `case unknown` через `init(from:)`, чтобы новое серверное значение не роняло экран.
+- **Boundary:** Только на внешней границе декодинга; внутри доменных и презентационных слоёв доверяйте внутренним enum без лишних default-веток.
 
 ```swift
 enum DeliveryStatusDTO: String, Decodable {
@@ -55,74 +57,67 @@ enum DeliveryStatusDTO: String, Decodable {
 
 ## `[bdui-widget]`
 
-### 1. Неизвестный тип виджета или экшена на границе BDUI -> `.unknown` fallback
-- **applies_to:** `Modules/BDUI/**/*DTO.swift`, `Modules/BDUI/**/*Action*.swift` · **added:** `2026-12` · **source:** `MR #389`
-- ✅ Декодируйте каждый элемент ленты BDUI с безопасным `case unknown(type: String)` и логированием схемы, чтобы новый серверный виджет не ломал весь экран.
-- ❌ Вместо: падения декодинга всей ленты при неизвестном типе виджета.
+### 1. Раздельное переиспользование общих BDUI мапперов/моделей и рендереров
+- **Scope:** `bdui · widget DTO→ViewState mappers` · **added:** `2026-12` · **source:** `MR #389`
+- **Rule:** Переиспользуйте общие BDUI-мапперы и модели подэлементов, оценивая совместимость **маппера/модели** отдельно от **визуального рендерера** — так сохраняется единый серверный контракт без дублирования парсинга.
+- **Boundary:** Берите общий маппер/модель даже если общий View-рендерер не подходит по дизайну; локальный маппер допустим только если серверный контракт принципиально не ложится в общую модель. Не относится к non-BDUI модулям.
+- **Anchor:** `Modules/BDUI/Widgets/PromoBanner/PromoBannerWidgetMapper.swift`
 
-```swift
-enum BDUIWidgetDTO: Decodable {
-    case promoBanner(PromoBannerPayload)
-    case productCarousel(ProductCarouselPayload)
-    case unknown(type: String)
-}
-```
-- **Эталон:** `Modules/BDUI/Core/BDUIWidgetDTO.swift`
+### 2. Клик-аналитика отправляется до вызова навигации / action handler
+- **Scope:** `bdui · clickable widget ViewModels and action handlers` · **added:** `2026-12` · **source:** `MR #401`
+- **Rule:** Отправляйте событие клик-аналитики **до** вызова навигации или `actionHandler`, чтобы переход или закрытие экрана не оборвали отправку метрики.
+- **Boundary:** Для BDUI-виджетов с серверными экшенами и навигацией; в нативных экранах следуйте локальному контракту модуля.
+- **Anchor:** `Modules/BDUI/Widgets/PromoBanner/PromoBannerWidgetViewModel.swift`
 
-### 2. Чистый BDUI-рендерер со стабильным `id` с бэкенда и делегированием экшена
-- **applies_to:** `Modules/BDUI/**/*View.swift` · **added:** `2026-12`
-- ✅ Передавайте стабильный серверный `\.id` в `ForEach` и делегируйте тап/аналитику в `BDUIActionDispatcher`.
-- ❌ Вместо: `UUID()` в `body` и вызовов аналитики/навигации прямо внутри BDUI-вьюхи.
+### 3. Безопасный `.unknown` fallback и стабильный серверный `id` в BDUI-лентах
+- **Scope:** `bdui · feed widget DTOs and renderer Views` · **added:** `2026-12`
+- **Rule:** Декодируйте элементы ленты с `case unknown(type: String)` и используйте стабильный серверный `\.id` в `ForEach`, делегируя экшены в `BDUIActionDispatcher`.
+- **Boundary:** Применяется к серверным BDUI-спискам; для корневого обязательного поля виджета отсутствие скрывает виджет, а битый элемент списка пропускается через lossy-декодинг (виджет скрывается только при 0 валидных элементов).
+- **Pitfall:** Сравнение `mapped.count == raw.count` превращает потерю одного битого элемента списка в скрытие всего виджета.
+- **Anchor:** `Modules/BDUI/Core/BDUIWidgetDTO.swift`
 
 ```swift
 ForEach(widgets, id: \.id) { widget in
     PromoBannerWidgetView(model: widget, onAction: dispatcher.handle)
 }
 ```
-- **Эталон:** `Modules/BDUI/Widgets/PromoBanner/PromoBannerWidgetView.swift`
 
 ---
 
 ## `[swiftui-view]`
 
-### 1. Готовое состояние из `ViewModel` вместо форматирования и зеркального `@State` во `View` (`ios_min: 15/16`)
-- **applies_to:** `Features/**/*View.swift` · **added:** `2026-12`
-- ✅ Читайте предформатированные строки и состояния напрямую из `ViewModel` / `ViewState` и отправляйте интенты действием кнопки.
-- ❌ Вместо: форматирования цен, бизнес-вычислений и копирования полей VM в локальный `@State` через `.onChange`.
+### 1. Серверные и макетные отступы маппятся в токены DesignSystem
+- **Scope:** `bdui & swiftui · View layout spacing from server payloads` · **added:** `2026-12` · **source:** `MR #418`
+- **Rule:** Маппьте отступы в DesignSystem-токены (`.dsPadding(...)` / `DSSpacing`), чтобы экраны оставались согласованными с сеткой дизайн-системы.
+- **Boundary:** Общий числовой тип в proto/DTO (`int32`/`Int`) **не разрешает** произвольный `.padding(CGFloat(...))`; отступать от токенов допустимо только при явном требовании в продуктовой спеке/Figma или подтверждённом payload бэкенда.
+- **Anchor:** `Modules/BDUI/Widgets/PromoBanner/PromoBannerWidgetView.swift`
+
+```swift
+VStack(alignment: .leading, spacing: DSSpacing.sm) {
+    headerSection
+    DSButton(title: model.buttonTitle, style: .primary, action: onTap)
+}
+.dsPadding(.m)
+```
+
+### 2. Готовое `ViewState` из `ViewModel` и чистая структура `// MARK:` (`ios_min: 15/16`)
+- **Scope:** `native-swiftui · screen and card Views` · **added:** `2026-12`
+- **Rule:** Читайте предформатированные строки и состояния напрямую из `ViewModel` / `ViewState`, группируя файл секциями `// MARK: - Properties`, `// MARK: - Body`, `// MARK: - Subviews` с осмысленными `private var` подвьюхами.
+- **Boundary:** Локальный `@State` во `View` допустим только для чисто эфемерного UI-состояния (раскрытие аккордеона, фокус поля), но не для зеркалирования полей `ViewModel`.
+- **Anchor:** `Modules/Features/Checkout/Presentation/CheckoutScreenView.swift`
 
 ```swift
 struct CheckoutTotalView: View {
-    @ObservedObject var viewModel: CheckoutViewModel
-
-    var body: some View {
-        Text(viewModel.state.totalPriceText)
-        DSButton(title: viewModel.state.ctaTitle, action: viewModel.didTapPay)
-    }
-}
-```
-- **Эталон:** `Modules/Features/Checkout/Presentation/CheckoutScreenView.swift`
-
-### 2. Предсказуемая структура `View` с секциями `// MARK:` и computed subviews
-- **applies_to:** `**/*View.swift` · **added:** `2026-12`
-- ✅ Группируйте файл секциями `// MARK: - Properties`, `// MARK: - Body`, `// MARK: - Subviews` с осмысленными `private var` подвьюхами.
-- ❌ Вместо: цепочки мелких функций `makeTopRow()` / `buildSubtitle()` / `renderSpacer()`.
-
-```swift
-struct PromoCardView: View {
     // MARK: - Properties
-    let model: PromoCardViewModel.State
-    let onTap: () -> Void
+    @ObservedObject var viewModel: CheckoutViewModel
 
     // MARK: - Body
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpacing.sm) {
-            headerSection
-            DSButton(title: model.buttonTitle, style: .primary, action: onTap)
+            Text(viewModel.state.totalPriceText)
+            DSButton(title: viewModel.state.ctaTitle, action: viewModel.didTapPay)
         }
     }
-
-    // MARK: - Subviews
-    private var headerSection: some View { /* ... */ }
 }
 ```
 
@@ -130,10 +125,10 @@ struct PromoCardView: View {
 
 ## `[reuse]`
 
-### 1. Переиспользование `DesignSystem` / `SharedUI` с локальной конфигурацией на уровне фичи
-- **applies_to:** `Features/**/*.swift`, `Modules/**/*.swift` · **added:** `2026-12` · **source:** `MR #421`
-- ✅ Используйте существующие стили `DSButtonStyle` или локальную обёртку в фиче, оставляя общий API `DesignSystem` чистым.
-- ❌ Вместо: самописных кнопок и экранно-специфичных булевых флагов (`isFromCheckoutPromo`) в общих компонентах.
+### 1. Переиспользование `DesignSystem` / `SharedUI` без экранных флагов в общем API
+- **Scope:** `shared-ui & features · DesignSystem component consumption` · **added:** `2026-12` · **source:** `MR #421`
+- **Rule:** Используйте существующие стили `DSButtonStyle` или тонкую локальную обёртку в фиче, оставляя общий API `DesignSystem` независимым от конкретных экранов.
+- **Boundary:** Изменять общий компонент в `DesignSystem` допустимо только если изменение явно входит в задачу/FFD и нужно нескольким экранам; экранно-специфичные булевы флаги в общем API запрещены.
 
 ```swift
 DSButton(title: state.ctaTitle, style: .primaryCompact, action: onTap)
@@ -143,10 +138,10 @@ DSButton(title: state.ctaTitle, style: .primaryCompact, action: onTap)
 
 ## `[scope]`
 
-### 1. Прямые value-type мапперы и доверие типам Swift внутри слоёв (System Boundary Rule)
-- **applies_to:** `Modules/**/*.swift`, `Features/**/*.swift` · **added:** `2026-12` · **source:** `MR #435`
-- ✅ Пишите прямой `struct` маппер и доверяйте гарантиям типов Swift внутри приложения; протокол вводите только при реальной второй реализации или тестовой I/O границе.
-- ❌ Вместо: 1-impl протоколов (`PromoBannerMapperProtocol`) и спекулятивных внутренних `guard !dto.id.isEmpty` на уже гарантированные поля.
+### 1. Прямые value-type мапперы и доверие типам Swift внутри слоёв
+- **Scope:** `all zones · internal mappers and domain services` · **added:** `2026-12` · **source:** `MR #435`
+- **Rule:** Пишите прямой `struct` маппер и доверяйте гарантиям типов Swift внутри приложения; протокол вводите только при реальной второй реализации, межмодульной границе или тестовом I/O seam.
+- **Boundary:** Внешние системные границы (декодинг API/BDUI, диплинки, ввод пользователя) валидируются явно; внутри приложения не дублируйте уже гарантированные проверки.
 
 ```swift
 struct PromoBannerMapper {

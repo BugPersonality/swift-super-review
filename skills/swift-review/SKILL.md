@@ -1,73 +1,40 @@
 ---
 name: swift-review
-description: "Codex-first unified read-only review of Swift, SwiftUI, UIKit, and BDUI PRs or local diffs: catches AI over-engineering, reinvented components, shared blast radius, View hygiene drift, and target-locked runtime defects."
+description: "Unified read-only review of Swift, SwiftUI, UIKit, and BDUI diffs for defects, AI bloat, component reuse, and module style."
 disable-model-invocation: true
 metadata:
-  version: "1.4.0"
+  version: "2.0.0"
 ---
 
 # Swift Review
 
-**Unified, read-only Swift / SwiftUI / UIKit / BDUI code review for Codex.** Find
-real defects, AI-generated over-engineering, reinvented components, unrequested
-blast radius on shared modules, and View hygiene / personal style drift — calibrated
-to the repository's actual deployment target (`ios_min`), Swift toolchain, linters,
-optional zero-footprint local style memory (`~/.codex/swift-craft/<project-slug>/`),
-and per-module architecture (BDUI, native SwiftUI MV/MVVM/TCA/custom, or UIKit
-hybrid).
+Unified, read-only Swift / SwiftUI / UIKit / BDUI code review calibrated to the repository's actual deployment target (`ios_min`), Swift concurrency flags, active linters, per-module architecture (`bdui`, `native-swiftui`, `uikit-hybrid`), and optional zero-footprint local memory (`~/.codex/swift-craft/<project-slug>/`).
 
-Every finding requires **proof-by-trace** (quoted code lines, exact existing
-component path, caller grep, matching `taste-rules.md` / `exemplars.md` rule, or
-sibling module reference) and must survive an independent blind 5-line challenge.
+Every reported finding must be falsifiable by source trace (exact file/line quotes, verified component or sibling paths, caller grep, or active memory rules) and survive an independent single-shot blind challenge.
 
-This review is strictly **read-only** in the work repository. It does not edit
-source code, run builds or tests, push branches, or post external comments. If
-no local memory exists under `~/.codex/swift-craft/<project-slug>/`,
-`$swift-review` runs 100% zero-config from repository manifests and sibling
-files. **Inline Compound Hook:** if the user gives additional style or MR
-remarks *after* the report in the same chat, offer a 1-line ACE micro-delta to
-save into `~/.codex/swift-craft/<project-slug>/` (write ONLY there and ONLY on
-user confirmation).
+## Boundaries & Output Language
+
+- **Strictly read-only during review:** Do not edit repository files, stage git changes, run builds/tests, or post PR comments. Zero-config mode runs cleanly when local memory is absent.
+- **Hard Target Lock:** Respect `ios_min`, toolchain, concurrency flags, and the iOS Exit Tests ban in [version gates](references/shared/version-gates.md).
+- **Mandatory Russian user output:** Deliver the final report, questions, caveats, follow-up discussion, and Batch Inline Learning Footer strictly in **Russian** (keeping Swift APIs, symbols, paths, and code snippets in English) unless the user explicitly asks for another language, per [output contract](references/shared/output-contract.md).
+- **Post-review transitions:**
+  - *Simplification pushback:* classify every defensive check as root contract invariant, list element filter, or redundant internal check before recommending removal — preserve root invariants and verify with boundary counterexamples.
+  - *Follow-up edits:* if the user explicitly requests code edits in a follow-up message in the same chat, switch to `$swift-craft` coding discipline (nearby siblings per target package, sibling sweep across the edit surface, file-scoped linters, honest `Проверено / Не проверено`).
+  - *Confirmed-only memory updates:* when transferable policy corrections arise in follow-up discussion, offer the Russian Batch Inline Learning Footer per [memory read contract](references/shared/memory-read-contract.md); write only inside `~/.codex/swift-craft/<project-slug>/` and only after explicit user confirmation.
 
 ## Inputs
 
-- **Target (required):** PR, branch diff, commit range, or local uncommitted
-  changes. If the user asks for help, explain usage and stop. If no target can
-  be inferred, ask only for the target.
-- **Ticket ID / URL (optional):** Read once during Phase 0 via the user's
-  already-connected Codex MCP server (read-only call; this skill installs no
-  MCP server or runtime daemon).
-- **FFD / Spec path or pasted requirements (optional):** Used with the ticket
-  to build a concise `Task Scope Contract`. Without either, run in `diff-only`
-  mode without guessing business requirements.
-- **`focus:` (optional):** Narrow or prioritize the pass to `defects`, `design`,
-  `perf`, `tests`, or `ai-slop`. Phase 0 and the blind Challenger still run.
-- **Language:** Default report language is **Russian** unless the user
-  explicitly asks for another language.
+- **Target (required):** PR, branch diff, commit range, or local changes. If asked for usage help, explain concisely in Russian and stop; if no target can be inferred, ask only for the target.
+- **Ticket / FFD / Spec (optional):** Read once via the user's already-connected read-only MCP tool or local file to build `Task Scope Contract`. Without either, run in `diff-only` mode without inventing business requirements.
+- **`focus:` (optional):** Narrow lenses to `defects`, `design`, `perf`, `tests`, or `ai-slop` while keeping Phase 0 and the Blind Challenger active.
 
 ## Run
 
-Orchestrate through [the Codex harness](references/shared/codex-harness.md)
-(or [the FreeHand harness](references/shared/freehand-harness.md) when running
-inside Microsoft FreeHand as `/swift-review`) — inheriting the active session
-model and reasoning effort unless explicitly overridden by the user — following
-[the workflow](references/workflow.md):
+Load **only** the active host harness — [Codex harness](references/shared/codex-harness.md) in Codex CLI/App OR [FreeHand harness](references/shared/freehand-harness.md) in FreeHand (never both) — inheriting the active session model and reasoning effort unless explicitly overridden. Follow [the workflow](references/workflow.md):
 
-1. Run [Phase 0 profiling](references/shared/phase0-profile.md) to build the
-   compact `Project Profile`, per-module `Zone Map`, `Task Scope Contract`, and
-   `Shared UI Roots`, locking availability via
-   [version gates](references/shared/version-gates.md) and tag-selectively
-   loading any existing [local project memory](references/shared/project-memory.md)
-   (`profile.md`, matching `taste-rules.md` tags, `exemplars.md`,
-   `components-index.md`).
-2. Route core and conditional lenses plus matching zone overlays to fresh
-   parallel readers using [the finding template](references/shared/finding-template.md).
-3. Run an independent blind Challenger pass using
-   [the challenger core](references/shared/challenger-core.md) on every
-   non-empty candidate set — never skip it.
-4. Decide every candidate yourself and deliver the final report using
-   [the output contract](references/shared/output-contract.md).
+1. Execute [Phase 0 profiling](references/shared/phase0-profile.md) with [memory read contract](references/shared/memory-read-contract.md) (List-First discovery + full untruncated `active_rules_inline`) and [version gates](references/shared/version-gates.md).
+2. Dispatch fresh-context readers with assigned lenses, matching zone overlays, and [finding template](references/shared/finding-template.md).
+3. Run a single-shot fresh-context blind challenge via [challenger core](references/shared/challenger-core.md) on every non-empty candidate set.
+4. Verify surviving traces in source and deliver the calibrated Russian report per [output contract](references/shared/output-contract.md).
 
-If parallel subagents cannot be started in the current environment, state
-explicitly in the report that the review ran as a limited single-reader pass
-and do not claim an independent blind challenge.
+If isolated subagents cannot run in the current environment, execute a single-agent pass and disclose `Ограниченный режим (один агент без изолированного Challenger)` in the report.

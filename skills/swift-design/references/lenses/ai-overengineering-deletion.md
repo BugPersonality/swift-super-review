@@ -1,34 +1,31 @@
-# Линза: AI Overengineering & Deletion Test (`ai-overengineering-deletion`)
+# Lens: AI Overengineering & Deletion Test (`ai-overengineering-deletion`)
 
-Ищите типичные артефакты AI-кодогенерации (Codex / LLM) и лишнюю сложность, которая не оправдана требованиями `Task Scope Contract` и реальными вызовами в репозитории.
+Catch AI-generated architectural bloat, unrequested scope, redundant internal guards, and speculative abstractions unjustified by `Task Scope Contract`, active memory (`active_rules_inline`), or real repo callsites.
 
-## 1. Обязательный Deletion Test
+## 1. Mandatory Deletion Test
 
-Для каждого нового протокола, обёртки, фабрики, менеджера, конфиг-флага, helper-файла или ветки fallback задайте вопрос:
-> **Если удалить или заинлайнить этот фрагмент прямо сейчас, какое конкретное требование из `Task Scope Contract` (или реальный существующий caller/тест) сломается?**
+For every newly introduced protocol, wrapper, factory, manager, config flag, helper file, or defensive branch, verify:
+> **If this code is deleted or inlined into its single caller right now, which concrete `Task Scope Contract` requirement, real caller, root invariant, or test breaks?**
 
-Если ответ — «ни одно» (кроме гипотетического «может пригодиться в будущем» или «чтобы было красивее») — это кандидат на замечание.
+If nothing concrete breaks (beyond hypothetical future reuse), emit a finding with the minimal deletion/inlining fix.
 
-## 2. Паттерны AI Slop и лишнего скоупа
+## 2. Over-Engineering & Scope Patterns
 
-1. **Протоколы и абстракции ради одной реализации:**
-   - Новый `protocol FooManaging` / `protocol FooMapperProtocol` с единственной реализацией, без моков в тестах и без инъекции извне (и при этом соседние файлы в том же модуле не требуют такого шаблона).
-   - Пустые слои-прокладки (`Coordinator` / `Interactor` / `Adapter` / `UseCase`), которые просто пробрасывают один вызов без преобразования данных и без новой границы ответственности.
-2. **Непрошенный скоуп (Scope Creep против FFD / MCP):**
-   - Функции, экраны, состояния, feature-флаги, аналитика, кеширование, ретраи или настройки, которых нет в `Task Scope Contract`.
-   - При режиме `diff-only` (задача не передана) НЕ придумывайте бизнес-требования — отмечайте только структурно мёртвые/неиспользуемые ветки и очевидные drive-by правки.
-3. **Защитный код под невозможные состояния:**
-   - Лишние `guard`/fallback-ветки для условий, гарантированных системой типов Swift (например, перепроверка уже валидированного non-optional или недостижимого кейса enum), особенно если они молча глушат реальные ошибки (`try?`, пустой `catch {}`, `return ""`).
-   - Дублирующаяся валидация одного и того же инварианта на трёх слоях подряд без новой границы доверия.
-4. **Drive-by правки и шум в диффе:**
-   - Переименование, переформатирование, «улучшение» или рефакторинг несвязанных методов/файлов вне задачи, раздувающие дифф и повышающие риск конфликтов.
-   - Шумные очевидные комментарии (`// Set title`, `// MARK: - Helpers` вокруг одного 3-строчного метода) и неиспользуемые приватные хелперы/свойства, оставшиеся после итераций генерации.
-5. **Подгонка типов хаками ради компиляции:**
-   - Поспешные `@unchecked Sendable`, `AnyView`, стирание типов или `as?`-касты там, где достаточно поправить сигнатуру или структуру данных на один уровень выше.
+1. **Single-implementation protocols & pass-through wrappers:**
+   - New protocols (`protocol FooServicing`, `protocol FooMapperProtocol`) with one production conformance, zero test mocks in the repo, and no module boundary or sibling convention requiring them.
+   - Pass-through `Coordinator` / `Interactor` / `Adapter` / `UseCase` / `Helper` layers forwarding 1:1 without owning state, transforming contracts, or hiding a real dependency boundary.
+2. **Model & DTO over-complication:**
+   - Splitting a compact payload or state into sprawling top-level DTOs, nested wrapper structs, or redundant state enums when closest siblings or `active_rules_inline` / `exemplars.md` use a compact shape (e.g., 1 root `Response` + `private extension`).
+3. **Unrequested scope & drive-by churn:**
+   - Features, feature flags, analytics, caching, retries, or fallback flows absent from `Task Scope Contract`. In `diff-only` mode, flag only provably dead code or unrelated drive-by rewrites without inventing requirements.
+   - Narrating comments, empty `// MARK:` blocks, unrequested `// TODO` placeholders, and orphaned helpers left after iterative edits.
+4. **System Boundary Rule (protect real boundaries, cut internal slop):**
+   - *Keep genuine system-boundary checks:* required widget/contract root invariants (missing required root fields like `type` or `heading` → drop/hide widget), external API/BDUI decoding boundaries, deep links, and persistence migrations.
+   - *Flag redundant internal guards & destructive over-checking:* duplicate `if`/`guard`/nil/`isEmpty` checks inside internal layers (`View`, `ViewModel`, `Mapper`) for invariants already guaranteed by Swift types or upstream validation; destructive whole-widget bailouts (`guard mapped.count == raw.count else { return nil }`) that contradict lossy element filtering (`@LossyArray` + `compactMap`) or treat forward-compatible `UNKNOWN` extra enum states as missing required root fields; and silent error swallowing (`try?`, empty `catch {}`, `return ""`).
+5. **Type-system hacks:**
+   - Rushed `@unchecked Sendable`, `AnyView`, or `as?` casts papering over a signature or data-shape issue one level up.
 
-## 3. Обязательная трассировка и анти-догматизм
+## 3. Proof & Anti-Dogmatism
 
-- **Обязательно цитируйте:** (1) конкретный новый тип/метод/флаг с файлом и строками, (2) grep-проверку всех его реализаций и вызовов в репозитории, (3) привязку к пункту `Task Scope Contract` (если он есть) и (4) конкретный вариант упрощения (что удалить/заинлайнить).
-- **Не считать оверинжинирингом:**
-  - Протокол, который реально замокан в тестах этого PR или требуется границей SPM/модуля (например, разрыв циклической зависимости между feature-модулями).
-  - Стандартный шаблон, явно закреплённый в `.super-review/profile.md`, `AGENTS.md` или 3–5 соседних файлах этого модуля (например, принятый в команде `ViewState` / `Factory` / `Reducer`).
+- Cite: (1) offending symbol/lines, (2) repo grep proving single implementation/caller and zero test mocks, (3) `Task Scope Contract` or sibling/exemplar reference, and (4) the minimal simplification.
+- Keep protocols genuinely mocked in tests or required by module dependency boundaries, real external root invariants, and established sibling patterns confirmed by `Zone Map` / [memory read contract](../shared/memory-read-contract.md) / [version gates](../shared/version-gates.md).

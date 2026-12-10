@@ -1,37 +1,24 @@
-# Линза: Framework & iOS Constraints (`framework-and-ios-constraints`)
+# Lens: Framework & iOS Constraints (`framework-and-ios-constraints`)
 
-Проверяйте корректность использования выбранного тестового фреймворка и жёсткие платформенные ограничения iOS. Эта линза также страхует ревью от ошибочных AI-советов по тестированию.
+Audit test-framework usage against real iOS platform constraints and protect reviews from invalid AI test advice. Verify Swift/Xcode version, `ios_min`, and target platform in Phase 0 ([version gates](../shared/version-gates.md)).
 
-## 1. Жёсткое ограничение iOS: Exit Tests ЗАПРЕЩЕНЫ на iOS Simulator и iOS Device
+## 1. Hard iOS Platform Ban: Zero Exit Tests on iOS Targets
 
-- **Факт платформы (`[Swift 6.2+ / Xcode 26+]`):** Swift Testing **Exit Tests** (`await #expect(processExitsWith: .failure) { ... }`) требуют порождения дочернего процесса (`posix_spawn` / `CreateProcessW`), что **недоступно в песочнице iOS**. Они работают **ТОЛЬКО на macOS, Linux, Windows, FreeBSD и OpenBSD**.
-- **Что ловить в коде PR:**
-  - Добавление `#expect(processExitsWith:)` внутри iOS App / iOS Framework test target без `#if os(macOS)` (или в таргете, который запускается на iOS Simulator) → **дефект сборки/выполнения на iOS**.
-- **Чего НИКОГДА не требовать:**
-  - Никогда не просите автора добавить Exit Tests для проверки `precondition`/`fatalError` в iOS-таргете! Допустимо только для pure-Swift пакетов, запускаемых на macOS/Linux host, и только при `Swift >= 6.2`.
+- **Platform fact (`[Swift 6.2+ / Xcode 26+]`):** Swift Testing Exit Tests (`await #expect(processExitsWith: .failure) { ... }`) require spawning a child process (`posix_spawn` / `CreateProcessW`), which is unavailable in the iOS sandbox. They run **only on macOS, Linux, Windows, FreeBSD, and OpenBSD**.
+- **Flag in PR code:** Unguarded `#expect(processExitsWith:)` added to any iOS App or iOS Framework test target without `#if os(macOS)` (or executed on iOS Simulator) is a real iOS build/runtime failure.
+- **Never demand on iOS:** Never ask an author to add Exit Tests for `precondition`/`fatalError` inside an iOS target (valid only in macOS/Linux host packages on `Swift >= 6.2`).
 
-## 2. Уважение к выбору фреймворка репозитория (`XCTest` vs `Swift Testing`)
+## 2. Respect Repository Test Framework (`XCTest` vs `Swift Testing`)
 
-1. **Не навязывайте миграцию:** если модуль или репозиторий использует `XCTest`, новый `XCTestCase` — **не дефект**. Если проект на `Swift < 6.0` / `Xcode < 16`, `Swift Testing` вообще недоступен.
-2. **Где `XCTest` обязателен на всех версиях (НИКОГДА не помечать как legacy):**
-   - UI-тесты (`XCUITest`, `XCUIApplication`);
-   - тесты производительности (`measure(metrics: [XCTClockMetric(), XCTMemoryMetric()])`);
-   - Objective-C тест-таргеты.
-3. **Некорректное смешивание ассертов (с гейтом по версии Swift):**
-   - На **`[Swift 6.0–6.3]`:** использование `#expect` / `#require` внутри `XCTestCase` или `XCTAssert*` внутри `@Test` приводит к потере диагностики / предупреждениям и не поддерживается полноценно.
-   - На **`[Swift 6.4+ / Xcode 27+]`:** доступен двусторонний XCTest Interop (режимы `limited`, `complete`, `strict`). Проверяйте фактический режим интеропа в настройках таргета, прежде чем выставлять замечание!
+1. **Zero migration evangelism:** New `XCTestCase` suites in an `XCTest` repo are not defects; `Swift Testing` is unavailable on `Swift < 6.0` / `Xcode < 16`.
+2. **Where `XCTest` remains required across all versions (never mark as legacy):** `XCUITest` (`XCUIApplication`), performance tests (`measure(metrics: [XCTClockMetric(), XCTMemoryMetric()])`), and Objective-C test targets.
+3. **Cross-framework assertion mixing (Swift-version gated):**
+   - **`[Swift 6.0–6.3]`:** Mixing `#expect`/`#require` inside `XCTestCase` or `XCTAssert*` inside `@Test` drops diagnostics or fails.
+   - **`[Swift 6.4+ / Xcode 27+]`:** Bidirectional XCTest interop (`limited`, `complete`, `strict`) exists — verify the target's actual interop mode before flagging.
 
-## 3. UI-тесты, Snapshot-тесты и сторонние инструменты
+## 3. `XCUITest`, Snapshots & Third-Party Dependencies
 
-1. **`XCUITest` хрупкость:**
-   - Поиск элементов по локализованным строкам (`app.buttons["Продолжить"]`) вместо стабильных `.accessibilityIdentifier(...)` — ломается при смене копирайта или локали.
-   - `sleep(3)` вместо `waitForExistence(timeout:)`.
-2. **Snapshot-тесты (`swift-snapshot-testing`, если используется в проекте):**
-   - Отсутствие фиксации устройства/размера/темы или динамических данных (текущее время `Date()`, случайный `UUID`), делающее снэпшоты нестабильными между машинами.
-   - На `[iOS 27+]` (автоматический ресайз iPhone-приложений) стоит учитывать вариации ширины окна, если снэпшоты проверяют адаптивный layout.
-3. **Запрет на навязывание `ViewInspector`:**
-   - `ViewInspector` хрупок к внутреннему графу SwiftUI, `@Observable` и iOS 26+. **Никогда не требуйте** его внедрять, если он уже не подключён в этом репозитории.
-
-## 4. Итоговая проверка совместимости
-
-Перед вынесением любого замечания убедитесь, что рекомендуемая конструкция (например, `Attachment.record` `[Swift 6.2+]`, `@Test(arguments:)` `[Swift 6.0+]`, XCTest Interop `[Swift 6.4+]`) действительно поддерживается toolchain и платформой данного таргета.
+- **`XCUITest` fragility:** Querying controls by localized copy (`app.buttons["Продолжить"]`) instead of stable `.accessibilityIdentifier(...)`, or using `sleep(...)` instead of `waitForExistence(timeout:)`.
+- **Snapshot determinism (`swift-snapshot-testing`, when already in repo):** Missing pinned device/viewport/appearance or unpinned `Date()`/`UUID()` causing cross-machine diffs; on `[iOS 27+]`, check window-width adaptability when testing resizable iPhone layouts.
+- **Zero `ViewInspector` evangelism:** `ViewInspector` is brittle against SwiftUI internals, `@Observable`, and iOS 26+ — never suggest introducing it unless already present in project dependencies.
+- **Toolchain verification:** Verify any recommended testing API (`@Test(arguments:)` `[Swift 6.0+]`, `Attachment.record` `[Swift 6.2+]`, XCTest Interop `[Swift 6.4+]`) is supported by the target's toolchain and platform.

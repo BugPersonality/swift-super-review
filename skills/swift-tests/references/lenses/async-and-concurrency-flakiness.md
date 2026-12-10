@@ -1,31 +1,23 @@
-# Линза: Async & Concurrency Flakiness (`async-and-concurrency-flakiness`)
+# Lens: Async & Concurrency Flakiness (`async-and-concurrency-flakiness`)
 
-Ищите конкретные механизмы недетерминизма в асинхронных тестах, которые проходят локально на быстром Mac, но падают на перегруженном CI.
+Find concrete nondeterminism mechanisms in async and concurrent tests that pass locally on fast hardware but fail intermittently on loaded CI runners.
 
-## 1. Тайминговые гонки (`Task.sleep`, `asyncAfter`, `usleep`)
+## 1. Timing Races & Ambient Environment Coupling
 
-- **Антипаттерн «поспим 100 мс и проверим состояние»:**
-  - `try await Task.sleep(for: .milliseconds(100))` / `Task.sleep(nanoseconds: ...)` / `DispatchQueue.main.asyncAfter` в расчёте, что фоновый `Task` в ViewModel или Combine-пайплайн успеет завершиться. На медленном CI задача не успевает → случайный красный билд; при завышенном таймауте тесты ползут минутами.
-  - **Детерминированные альтернативы:** дождаться явного `Task` handle (или `await sut.load()`), подписаться на `AsyncStream` / Combine publisher / `Observations` (`[iOS 26+]`), внедрить управляемые часы (`Clock` / `TestClock` из `swift-clocks`, если он есть в проекте), либо использовать `XCTestExpectation` + `await fulfillment(of:)` / `confirmation`.
-- **Жёсткие зависимости на `Date()` / `Locale.current` / `TimeZone.current`:**
-  - Тесты форматирования дат, дедлайнов, TTL кеша или валют без фиксированной даты, `Locale` и `TimeZone` — падают на CI с другой локалью/часовым поясом или в полночь/переход месяца.
+- **`Task.sleep` / `asyncAfter` synchronization:** Waiting arbitrary durations (`Task.sleep(for: .milliseconds(100))`, `nanoseconds:`, `DispatchQueue.main.asyncAfter`) hoping an unstructured `Task` or Combine pipeline finishes before asserting. Require deterministic synchronization: awaiting an explicit `Task` handle or `async` method, observing `AsyncStream` / Combine / `Observations` (`[iOS 26+]`), injecting a `Clock` / `TestClock` (when `swift-clocks` is in the repo), or using `await fulfillment(of:)` / Swift Testing `confirmation`.
+- **Unpinned `Date()` / `Locale.current` / `TimeZone.current`:** Formatting, TTL, or deadline tests relying on ambient clock, locale, or timezone fail across CI runners and date/DST boundaries.
 
-## 2. Параллельный запуск в Swift Testing (`[Swift 6.0+]`)
+## 2. Swift Testing Parallel Execution Traps (`[Swift 6.0+]`)
 
-1. **Гонки по общему глобальному состоянию:**
-   - Swift Testing запускает `@Test` **параллельно по умолчанию**, даже внутри одного `@Suite`!
-   - Если тесты читают и мутируют `UserDefaults.standard`, `URLCache.shared`, `FileManager.default.temporaryDirectory` с фиксированным именем файла, `NotificationCenter.default`, глобальный `URLProtocol` или статический синглтон (`.shared`) без изоляции/DI и без `@Suite(.serialized)` — это гарантированный race condition в CI.
-2. **Ошибка области действия `confirmation`:**
-   - В отличие от `XCTestExpectation(timeout:)`, функция `await confirmation(expectedCount: N) { confirm in ... }` **НЕ ждёт** асинхронных коллбеков после выхода из своего замыкания!
-   - Если внутри `confirmation` лишь запускается fire-and-forget `Task` или ставится коллбек без `await` его завершения внутри блока — тест флакает или падает с `Confirmation was confirmed 0 times`.
-3. **`class` вместо `struct` в `@Suite` без причины:**
-   - Для `struct` Swift Testing создаёт свежий экземпляр на каждый `@Test`. Использование `class` с мутабельными полями (без реальной нужды в `deinit`) повышает риск утечки состояния между параллельными тестами.
+1. **Shared mutable global state:** Swift Testing runs `@Test` functions **in parallel by default**, even inside one `@Suite`. Flag unsynchronized reads/writes to `UserDefaults.standard`, `URLCache.shared`, fixed filenames in `FileManager.default.temporaryDirectory`, `NotificationCenter.default`, global `URLProtocol`, or `.shared` singletons without isolated DI or `@Suite(.serialized)`.
+2. **`confirmation` scope trap:** Unlike `XCTestExpectation(timeout:)`, `await confirmation(expectedCount: N) { confirm in ... }` **does not wait** after its closure exits. Firing an unawaited `Task` or callback that triggers after the closure returns flakes or fails with 0 confirmations.
+3. **`class` vs `struct` `@Suite`:** `struct` gives each `@Test` a fresh instance; mutable `class` suites without a concrete `deinit` requirement risk cross-test state leakage under parallel execution.
 
-## 3. Утекающие фоновые задачи и XCTest-ловушки
+## 3. Leaked SUT Tasks & `XCTest` Cooperative-Pool Deadlocks
 
-- **Неотменённые бесконечные циклы SUT:** SUT запускает в `init()` или `start()` бесконечный `for await` / `Timer` / реконнект WebSocket, и тест не останавливает/не отменяет его в teardown — задача продолжает жить и мутировать общие ресурсы или моки в соседних тестах.
-- **Старые синхронные `wait(for:timeout:)` в `async`-тестах `XCTest`:** вызов блокирующего `wait(for: [exp], timeout: 1)` внутри `func testFoo() async` способен заблокировать кооперативный пул Swift Concurrency и вызвать дедлок — используйте `await fulfillment(of: [exp], timeout: 1)`.
+- **Uncancelled SUT background loops:** A SUT starting an infinite `for await` stream, `Timer`, or reconnect loop in `init()`/`start()` without teardown cancellation leaks into subsequent tests and mutates shared mocks/resources.
+- **Synchronous `wait(for:timeout:)` inside `async` `XCTest`:** Blocking `wait(for: [exp], timeout: 1)` inside `func testFoo() async` blocks a Swift Concurrency cooperative thread and risks deadlock — use `await fulfillment(of: [exp], timeout: 1)`.
 
-## 4. Обязательная трассировка
+## 4. Proof Requirement
 
-Процитируйте: (1) конкретную строку с гонкой (`Task.sleep`, синглтон, `confirmation`, блокирующий `wait`), (2) сценарий переупорядочивания на CI, приводящий к падению, (3) детерминированное исправление в рамках зависимостей и `ios_min` проекта.
+Cite: (1) exact racy line (`Task.sleep`, global singleton, `confirmation`, blocking `wait`), (2) concrete CI interleaving that triggers failure, and (3) deterministic fix compatible with the repo's dependencies and `ios_min` ([version gates](../shared/version-gates.md)).

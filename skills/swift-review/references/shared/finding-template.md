@@ -1,6 +1,6 @@
 # Structured Finding & Challenge Template
 
-Use this compact Markdown contract for all Reader → Orchestrator → Challenger handoffs. No prose preambles, no reasoning transcripts.
+Compact Markdown contract for all Reader → Orchestrator → Challenger handoffs. Omit prose preambles and reasoning transcripts.
 
 ## 1. Reader Output Format
 
@@ -14,7 +14,7 @@ Use this compact Markdown contract for all Reader → Orchestrator → Challenge
 - **Status:** `completed` | `not applicable` | `unfinished`
 ```
 
-If no candidates meet the proof bar, end immediately with `Candidates: none.` (never list cleared items).
+If no candidate meets the proof bar, end immediately with `Candidates: none.` (never list cleared items).
 
 ### Candidate Block (Exact 5 Fields)
 
@@ -23,26 +23,31 @@ Repeat for each candidate (`C-<lens>-<n>`):
 ```markdown
 ### C-<lens>-<n>: <concise title>
 1. **Anchor:** `<relative/path/File.swift:Lstart-Lend>` · `<Type.symbol>` · Zone: `<bdui|native-swiftui|uikit-hybrid|shared-core|tests>` · Category: `<blocker|ai-slop-reuse|view-hygiene|perf|tests>`
-2. **Claim:** One precise sentence stating what is wrong, what invariant/contract/sibling pattern it breaks, and which rule/lens applies.
-3. **Evidence Trace:** Step-by-step code trace (`A -> B -> C`) with short verbatim quotes, plus exact paths to any cited existing component in `shared_ui_roots`, affected callers, active `taste-rules.md` / `exemplars.md` entries, or sibling reference files.
-4. **Impact:** Concrete observable failure, memory/perf cost, cross-screen blast radius, or maintenance burden (plus Deletion Test result for AI-slop/scope claims).
-5. **Fix Sketch:** Minimal, proportional fix obeying `ios_min` and local module style (short Swift snippet if helpful, zero APIs above `ios_min`), or `needs-decision: <exact question>`.
+2. **Claim:** One falsifiable sentence naming what is wrong, what invariant/contract/rule/sibling pattern breaks, and which lens applies.
+3. **Evidence Trace:** Concrete code trace (`A -> B -> C`) with verbatim quotes and exact paths to cited `shared_ui_roots` components, callers, active rules from `active_rules_inline` ([memory-read-contract.md](memory-read-contract.md)), or sibling files. Explicitly flag any step relying on an external/unverified payload.
+4. **Impact:** Observable failure, collateral blast radius, performance/memory cost, or Deletion Test result.
+5. **Fix Sketch:** Minimal, proportional fix strictly obeying `ios_min` ([version-gates.md](version-gates.md)) and `active_rules_inline` (no APIs above `ios_min`, no `// ❌` Swift blocks), or `needs-decision: <exact question>`.
 ```
 
 ## 2. Stripping Rule Before Challenger
 
-Before sending candidates to the Blind Challenger, strip any Reader self-confidence commentary or extra narrative. Forward only the 5 fields (`Anchor`, `Claim`, `Evidence Trace`, `Impact`, `Fix Sketch`), lens name, and Phase 0 `Context Packet`.
+Strip all Reader confidence commentary and narrative before dispatching the Challenger. Forward **only** the 5 fields (`Anchor`, `Claim`, `Evidence Trace`, `Impact`, `Fix Sketch`), lens name, and verbatim Phase 0 `Context Packet` (with full `active_rules_inline` and `unverified_sources`) in a **single immutable dispatch** per [challenger-core.md](challenger-core.md).
 
 ## 3. Challenger Output Format
 
+Begin every Challenge Result with the mandatory 1-line self-audit header:
+
 ```markdown
 ## Challenge Result: <challenge-id>
+Audited inputs: candidates=[C-1, C-2], memory_rules_read=[... or none], specs_read=[... or diff-only], dispatch=single-shot
 
 ### C-<lens>-<n> — Verdict: `stands` | `falls` | `tradeoff` | `disputed` | `no verdict`
-- **Line 1 (Trace):** `<verified | failed: exact counter-quote>`
-- **Line 2 (Callers/Context):** `<verified | failed: exact caller/component path>`
-- **Line 3 (Deletion/Proportionality):** `<minimal | bloated/out-of-scope>`
-- **Line 4 (Risk/Tradeoff):** `<real harm | reasoned tradeoff: quote | noise>`
-- **Line 5 (Anti-Dogma & Target Lock):** `<pass | FAIL: ios_min / misapplied-tag / alien-arch / linter-dup / invented-scope>`
-- **Summary:** 1–2 sentences justifying the verdict (and narrowed fix if needed).
+- **Line 1 (Trace & External Plausibility):** `<verified | unverified-external-payload | failed: exact counter-quote>`
+- **Line 2 (Callers & Product Requirement):** `<verified | synthetic-only | failed: exact caller/component path>`
+- **Line 3 (Fix Collateral & Proportionality):** `<minimal & safe | collateral-damage: what breaks | bloated/out-of-scope>`
+- **Line 4 (Real Risk vs Tradeoff):** `<real harm | reasoned tradeoff: quote | noise>`
+- **Line 5 (Two-Sided Memory, Semantic Scope & Target Lock):** `<pass | FAIL: ios_min / memory-rule-conflict / fix-violates-memory / alien-arch / linter-dup / internal-slop-hardening>`
+- **Summary:** 1–2 sentences justifying the verdict (and narrowed fix or Section 4 question per [output-contract.md](output-contract.md)).
 ```
+
+**Short-Circuit Notation:** When a line decisively proves `falls`, mark any remaining lines `skipped (short-circuit)` and write `Summary` with exact counter-evidence. All other verdicts (`stands`, `tradeoff`, `disputed`, `no verdict`) must record all 5 lines.

@@ -1,39 +1,36 @@
 ---
 name: swift-learn
-description: "Self-learning personal Swift/SwiftUI/BDUI style & MR-blocker distiller that learns from your own git history, manual post-AI edits, past MR/PR review comments (from-mr), and inline chat corrections into zero-footprint out-of-repo local memory (~/.codex/swift-craft/<project-slug>/)."
+description: "Distills personal Swift, SwiftUI, UIKit hybrid, and BDUI conventions, exemplars, and MR rules into out-of-repo local memory."
 disable-model-invocation: true
 metadata:
-  version: "1.4.0"
+  version: "2.0.0"
 ---
 
 # Swift Learn (`$swift-learn`)
 
-**Самообучаемый дистиллятор вашего личного Swift / SwiftUI / BDUI / UIKit стиля и эталонов.** Извлекает компактные, переиспользуемые правила (`❌ / ✅` + короткий Swift-сниппет), ссылки на ваши живые эталонные файлы и индекс готовых компонентов, чтобы `$swift-craft` сразу писал код в вашем стиле, а `$swift-review` проверял правки по вашим правилам без лишнего шума.
+Distills personal Swift, SwiftUI, UIKit hybrid, and BDUI conventions, live exemplars, reusable components, and recurring MR review gates into zero-footprint local project memory so `$swift-craft` writes idiomatic code on the first pass and review skills enforce real team standards without noise.
 
-## Строгое правило нулевого следа (Zero-Footprint)
+## Hard Guardrails
 
-- **Запись ТОЛЬКО вне рабочего репозитория:** единственная разрешённая директория для записи и обновлений — `~/.codex/swift-craft/<project-slug>/` (`profile.md`, `exemplars.md`, `taste-rules.md`, `components-index.md`, опциональный `gotchas.md`), резолвинг описан в [локальной памяти проекта](references/shared/project-memory.md).
-- **НИКОГДА не создавайте, не редактируйте и не удаляйте файлы внутри рабочего репозитория** — ни исходный код, ни `.gitignore`, ни `.super-review/`, ни `AGENTS.md`, ни `.swiftlint.yml`/`.swiftformat`, ни файлы сборки.
-- **Только после подтверждения пользователя (ACE Micro-Delta):** сначала покажите точный черновик / diff предлагаемых изменений на русском языке (с тегами, `applies_to:`, сниппетами и списком отброшенного шума) и запишите в `~/.codex/swift-craft/<project-slug>/` **ТОЛЬКО одобренные пункты**, внося точечные микро-дельты без полной перезаписи файлов памяти.
-- **В рабочем репозитории — строго read-only:** не запускайте сборку (`xcodebuild`, `swift build`, `tuist generate`), тесты, `git commit` или переключение веток; допустимы только read-only git/CLI/MCP-запросы и чтение файлов.
-- **Анти-слоп, Affirmative Reflex, CMI и ETH Zurich фильтр:** формулируйте правила **утвердительно** (позитивный Swift-сниппет + 1 текстовая строка `❌ Вместо:`, без многострочных блоков плохого кода — защита от эффекта «розового слона»); проверяйте конфликты по всем тегам (CMI), привязывайте локальные правила узким `applies_to:` и ставьте `added: YYYY-MM` для отзыва устаревших правил в `compact`. Никогда не сохраняйте «обзоры репозитория», очевидные факты из соседних файлов или правила, провоцирующие защитный слоп внутри слоёв приложения.
-- **Hard Target Lock:** ни одно сохранённое правило и ни один Swift-сниппет не имеют права нарушать `ios_min` и toolchain проекта из [матрицы версий](references/shared/version-gates.md).
-- **Язык общения и черновиков по умолчанию:** русский (если пользователь явно не ведёт диалог на другом языке).
+- **Zero-footprint write boundary:** write **only** inside `~/.codex/swift-craft/<project-slug>/` (`profile.md`, `taste-rules.md`, `exemplars.md`, `components-index.md`, `gotchas.md`), resolved per [project-memory.md](references/shared/project-memory.md). Keep the work repository strictly read-only — never create, edit, stage, or delete code, configs, `.gitignore`, `.super-review/`, or run builds/tests.
+- **Explicit confirmation gate:** always show the exact Russian draft, abstraction diff, or migration report first and write **only** explicitly approved entries (`да / правки / отмена`).
+- **Target lock & positive snippets:** every rule and Swift snippet obeys the detected `ios_min` and Swift toolchain from [phase0-profile.md](references/shared/phase0-profile.md) and [version-gates.md](references/shared/version-gates.md). Keep Swift code blocks strictly positive-only — never embed multi-line bad-code examples or commented-out anti-patterns.
+- **Mandatory Russian user output:** present all drafts, diffs, migration reports, questions, and dialogue strictly in **Russian** (keeping Swift symbols, file paths, schema field names, and code snippets in English) unless the user explicitly asks for another language.
 
-## Режимы работы (Entry Contract)
+## Modes
 
-| Режим | Как вызвать | Что делает |
+| Mode | Invocation | Outcome |
 | :--- | :--- | :--- |
-| **`from-diff`** *(по умолчанию)* | `$swift-learn` или `$swift-learn from-diff` | Сравнивает AI-базу с вашими ручными правками перед коммитом и дистиллирует 1–3 переиспользуемых правила (+ новые компоненты/эталоны). |
-| **`from-mr`** | `$swift-learn from-mr [MRs / ссылки / текст]` | Извлекает **реальные причины возврата MR** из прошлых комментариев коллег (через ваш GitLab/GitHub/Bitbucket MCP, read-only `glab`/`gh` или вставленные треды) с пометкой `source: MR #...` и `applies_to:`. |
-| **`bootstrap`** | `$swift-learn bootstrap [author]` | Первичное обучение строго по **вашим** прошлым коммитам (`git log --author=...`) и выбранным golden-файлам + каталог `DesignSystem`/`SharedUI`/`BDUI/Core`. |
-| **`note`** | `$swift-learn запомни ...` / `$swift-learn note ...` | Моментально превращает явное предпочтение из чата в компактное `❌ / ✅` правило с `applies_to:` в нужном каноническом теге (или запись в `gotchas.md`). |
-| **`compact`** | `$swift-learn compact` | Гигиена памяти: проверяет битые пути в `exemplars.md`/`components-index.md`, объединяет дубли, держит бюджет ≤ 10–12 правил на тег, вычищает slop-правила и эскалирует хронически нарушаемые. |
+| **`from-diff`** *(default)* | `$swift-learn` / `$swift-learn from-diff [range]` | Generalizes manual post-AI edits into transferable rules, widened scopes, components, or exemplars. |
+| **`from-mr`** | `$swift-learn from-mr [links / IDs / text]` | Mines accepted, recurring MR/PR review comments with `source: MR #...` provenance. |
+| **`bootstrap`** | `$swift-learn bootstrap [author]` | Seeds initial memory strictly from the user's own git history and verified `shared_ui_roots`. |
+| **`note`** | `$swift-learn note ...` / `$swift-learn запомни ...` | Fast-path capture of an explicit preference into a semantic rule or gotcha. |
+| **`compact`** | `$swift-learn compact` | Verifies live paths, flags filename-allowlist rules, merges duplicates, revokes stale entries, and escalates chronic violations. |
+| **`rebuild`** | `$swift-learn rebuild` | Audits all existing memory, re-researches user commits and live repo, strips legacy noise/dead paths, and consolidates cleanly into the semantic format. |
 
-## Запуск
+## Execution
 
-1. Если пользователь запросил справку — кратко объясните 5 режимов и гарантию zero-footprint, затем остановитесь.
-2. Определите `<project-slug>` по [локальной памяти проекта](references/shared/project-memory.md), снимите минимальный read-only контекст (`ios_min`, флаги Swift, линтеры) по [Phase 0](references/shared/phase0-profile.md) и [матрице версий](references/shared/version-gates.md).
-3. Выполните выбранный режим строго по [workflow](references/workflow.md), отфильтруйте сигнал от шума по [рубрике дистилляции](references/distillation-rubric.md) и оформите файлы по [шаблонам памяти](assets/memory-templates.md).
-4. Покажите пользователю компактный черновик / diff на русском языке и дождитесь явного ответа (`да / только п.1 / правки`).
-5. **Только после подтверждения** сохраните одобренные изменения в `~/.codex/swift-craft/<project-slug>/`.
+1. If the user asks for help, briefly explain the 6 modes and zero-footprint guarantee in Russian, then stop.
+2. Follow [workflow.md](references/workflow.md) to resolve `~/.codex/swift-craft/<project-slug>/` via List-First discovery, confirm `ios_min` and linters via [phase0-profile.md](references/shared/phase0-profile.md) and [version-gates.md](references/shared/version-gates.md), and load **only** the single selected mode file under `references/modes/`.
+3. Filter, widen existing rules first, and generalize candidates per [distillation-rubric.md](references/distillation-rubric.md); format memory files per [memory-templates.md](assets/memory-templates.md).
+4. Present the Russian preview/diff and wait for explicit confirmation before writing anything inside `~/.codex/swift-craft/<project-slug>/`.
