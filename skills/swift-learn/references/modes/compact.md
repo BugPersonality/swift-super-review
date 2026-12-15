@@ -5,7 +5,7 @@ Keep `~/.codex/swift-craft/<project-slug>/` sharp, live, and free of filename al
 ## 1. Read All Current Memory & Check Folder Hygiene
 
 1. Open every existing file in `~/.codex/swift-craft/<project-slug>/` (`profile.md`, `taste-rules.md`, `exemplars.md`, `components-index.md`, `gotchas.md`).
-2. If duplicate `<BASE>` and `<BASE>-<HASH6>` directories exist for this repository under `~/.codex/swift-craft/`, flag the split in Russian and recommend `$swift-learn rebuild` to consolidate them cleanly.
+2. Compact only the exact target. Leave migration of explicitly bound legacy folders to `$swift-learn rebuild`.
 
 ## 2. Verify Live Repository Paths (Read-Only)
 
@@ -19,11 +19,13 @@ Check every file path cited in `exemplars.md`, `components-index.md`, and `Ancho
 
 Audit every rule in `taste-rules.md` and `gotchas.md`:
 
-- **Filename-allowlist smell:** flag any rule that names **2+ concrete filenames or widget names** in its scope/trigger or still uses legacy `applies_to:` filename globs. Propose lifting it into semantic `Scope` + `Boundary` + optional illustrative `Anchor:` via the 3rd-Widget Test ([distillation-rubric.md](../distillation-rubric.md)).
+- **Filename-allowlist smell:** flag any rule that names even one concrete filename or widget in its scope/trigger as a required match or still uses legacy `applies_to:` filename globs. Preserve genuine module exceptions. Generalize transferable cases into semantic `Scope` + `Boundary` + optional illustrative `Anchor:` via the 3rd-Widget Test ([distillation-rubric.md](../distillation-rubric.md)).
 - **Legacy anti-pattern noise:** convert any multi-line negative Swift code blocks or redundant mandatory `❌ Вместо:` boilerplate into positive `Rule` + `Boundary` (keeping an optional 1-line `Pitfall:` only when non-obvious) with strictly positive Swift snippets obeying `ios_min` ([version-gates.md](../shared/version-gates.md)).
 
 ## 4. Merge Duplicates, Resolve Cross-Tag Conflicts & Revoke Stale Rules
 
+- **Verify drift:** Compare the current module boundaries, SDK, active linter settings and two recent siblings with the evidence behind the rule. A moved anchor or an old date alone cannot invalidate a preference. Preserve both sides of a conflict until the user resolves it.
+- **Replay misfires:** For a missed rule distinguish failed discovery, unmatched scope, conflicting precedence and ignored instructions. For false positives identify the valid counterexample. Before proposing a change, test one unseen positive example and one neighboring case where the rule must stay silent. Prefer narrowing a boundary over deleting useful guidance.
 - **Merge overlapping rules** within and across tags while preserving `source: MR #...` provenance.
 - **Resolve cross-tag contradictions** by sharpening `Scope` / `Boundary` or retiring the outdated entry.
 - **Revoke sediment (`added: YYYY-MM`):** propose removing stale, unused, one-off, defensive-bloat, or linter-duplicated rules (check active `.swiftlint.yml` / `.swiftformat` / `.swift-format`) so every tag stays lean and high-signal. Never silently drop confirmed MR rules without listing them explicitly in the diff summary.
@@ -43,7 +45,7 @@ If the user flags a rule that generated code still violates (or a rule has been 
    - repaired or removed dead paths;
    - generalized filename-allowlist / legacy rules (`Было → Стало`);
    - merged and revoked entries (with 1-line reason each);
-   - escalation suggestions (if any).
+   - causes of missed rules, examples the change accepts and excludes, and unresolved choices. Number each proposed edit separately.
 2. Stop and wait for explicit approval (`да / правки / отмена`).
 3. Write **only** approved updates inside `~/.codex/swift-craft/<project-slug>/`, verifying no confirmed MR insight was dropped accidentally. Never touch the work repository.
 

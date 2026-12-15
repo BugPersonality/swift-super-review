@@ -29,15 +29,12 @@ public struct HelpListWidgetMapper {
     public init() {}
 
     public func map(_ dto: HelpListDTO) -> HelpListViewState? {
-        // Required root contract invariant: hide the widget when title is empty.
         let trimmedTitle = dto.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else { return nil }
 
-        // Lossy per-item filtering: drop invalid individual items, hide widget only when 0 valid items remain.
         let mappedItems = dto.items.compactMap(mapItem)
         guard !mappedItems.isEmpty else { return nil }
 
-        // Map proto Int32 topPadding to DesignSystem spacing token instead of raw CGFloat padding.
         let topSpacing: DSSpacing = dto.topPadding == 0 ? .xs : .m
 
         return HelpListViewState(
@@ -66,7 +63,6 @@ public struct HelpListWidgetMapper {
             link = nil
         }
 
-        // Forward-compatible extra badge: UNKNOWN degrades cleanly to nil without hiding the item.
         let badge: HelpListBadge?
         switch dto.extraBadge {
         case .updated:

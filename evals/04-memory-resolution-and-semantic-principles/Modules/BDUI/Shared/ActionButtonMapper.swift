@@ -57,9 +57,6 @@ public enum ActionButtonMapper {
     }
 }
 
-/// Shared visual renderer that wraps the button in an elevated opaque card container.
-/// Widgets requiring compact inline or custom capsule styling may render `ActionButtonModel` directly
-/// while still reusing `ActionButtonMapper` for DTO mapping.
 public struct ActionButtonCardView: View {
     private let model: ActionButtonModel
     private let action: () -> Void

@@ -9,7 +9,7 @@ Find verifiable hot-path performance and memory regressions (scroll hitches, bod
 ### 1. Invalidation Cascades & Speculative `View.init` / `body` Work
 - **Broad state fan-out:** A monolithic `ObservableObject` (`@Published` invalidates all subscribers) or shared `@Observable` collection queried in every row (`vm.favorites.contains(item.id)`) invalidates all visible rows on a single-item change. Pass scoped primitives (`let isFavorite: Bool`) or per-row models.
 - **High-frequency root / `@Environment` updates:** Injecting scroll offset, timer ticks, animation progress, or per-keystroke input into `.environment(...)` or reading it in a parent `body` invalidates the entire subtree; isolate into small leaf `struct` subviews (or `Canvas`/`TimelineView`).
-- **Layout feedback loops:** `GeometryReader` + `PreferenceKey` mutating parent state on every layout pass (recommend `.onGeometryChange` / `.onScrollGeometryChange` **only** if `ios_min >= 18`; on iOS 15–17 require change thresholds/equality guards).
+- **Layout feedback loops:** `GeometryReader` + `PreferenceKey` mutating parent state on every layout pass. Check the exact action signature and SDK in [version gates](../shared/version-gates.md). Otherwise guard state writes with a meaningful threshold or equality check.
 - **Expensive `View.init` / `body` allocations:** Allocating `DateFormatter()`, `NumberFormatter()`, `ISO8601DateFormatter()`, `NSRegularExpression`, or `JSONDecoder()` inside `View.init` (called speculatively even off-screen) or `body`; inline `O(N log N)` `.filter/.sorted` or heavy BDUI mapping inside `body`/`ForEach`; `AnyView` churn inside hot scrolling feeds (respecting BDUI registry constraints).
 
 ### 2. Lists, Scroll Containers & Media Memory

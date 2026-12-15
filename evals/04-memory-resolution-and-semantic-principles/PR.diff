@@ -1,8 +1,9 @@
 diff --git a/Modules/BDUI/Widgets/LoyaltyOffer/LoyaltyOfferWidgetMapper.swift b/Modules/BDUI/Widgets/LoyaltyOffer/LoyaltyOfferWidgetMapper.swift
 new file mode 100644
+index 0000000..ad34ec2
 --- /dev/null
 +++ b/Modules/BDUI/Widgets/LoyaltyOffer/LoyaltyOfferWidgetMapper.swift
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,76 @@
 +import BDUIShared
 +import DesignSystem
 +import Foundation
@@ -64,8 +65,6 @@ new file mode 100644
 +        )
 +    }
 +
-+    // Reimplements ActionButtonMapper locally because LoyaltyOfferWidgetView uses a custom capsule renderer
-+    // instead of ActionButtonCardView.
 +    private func mapLocalButton(_ dto: ActionButtonDTO?) -> LoyaltyOfferButtonState? {
 +        guard let dto else { return nil }
 +        let title = dto.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -83,9 +82,10 @@ new file mode 100644
 +}
 diff --git a/Modules/BDUI/Widgets/LoyaltyOffer/LoyaltyOfferWidgetView.swift b/Modules/BDUI/Widgets/LoyaltyOffer/LoyaltyOfferWidgetView.swift
 new file mode 100644
+index 0000000..0b335b4
 --- /dev/null
 +++ b/Modules/BDUI/Widgets/LoyaltyOffer/LoyaltyOfferWidgetView.swift
-@@ -0,0 +1,60 @@
+@@ -0,0 +1,59 @@
 +import BDUIShared
 +import DesignSystem
 +import SwiftUI
@@ -141,7 +141,6 @@ new file mode 100644
 +                }
 +            }
 +        }
-+        // Raw CGFloat padding derived directly from Int32 proto field.
 +        .padding(.vertical, CGFloat(viewModel.state.rawSpacing))
 +        .dsPadding(.horizontal, .l)
 +    }

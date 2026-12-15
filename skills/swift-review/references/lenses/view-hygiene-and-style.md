@@ -24,11 +24,15 @@ Before flagging any style or boundary issue:
 - Diverging from siblings toward either extreme: a giant monolithic `body` interleaving layout, domain conditionals, modals, and multi-line closures, OR fragmented micro-helper sprawl (`makeTopRow()`, `buildSpacer()`) obscuring hierarchy.
 - Hardcoded user-facing strings when sibling views use localized keys (`String(localized:)`, `L10n.*`, `NSLocalizedString`), and interactive icon-only controls missing accessibility labels (when not provided by a wrapped DesignSystem control).
 
+- **VoiceOver:** Trace each changed action from the effective accessible element, including wrappers, combined or hidden children and alternate actions. Flag a concrete loss of an action or an indistinguishable label after checking the underlying control.
+- **Dynamic Type and adaptive layout:** Trace a meaningful long localized value at accessibility sizes in a narrow or resized window through fixed frames, truncation, wrapping and scrolling. Name the lost text or unreachable control. If rendering evidence is missing, request a targeted check and avoid claiming a measured failure.
+
 ### 4. Learned Semantic Rules & Golden Exemplar Parity
 - Flag concrete violations of active semantic memory rules (e.g., sprawling top-level DTOs vs 1 root `Response` + `private extension`, click-analytics ordering before navigation, DesignSystem tokens vs raw `.padding(CGFloat(...))`, pipeline renderer propagation, `// MARK:` ordering). Cite both the diff lines and the matching rule title (plus live `exemplars.md` path:lines when relevant).
 
 ## Proof & Anti-Dogma Guardrails
 
 - Every style, boundary, or decomposition finding must cite BOTH offending diff lines AND either (a) a semantically matched rule from `active_rules_inline` (with rule title / live exemplar) or (b) a concrete sibling file (`path:L..L`) from the same module.
+- When citing a module-wide convention, compare two representative siblings per affected zone if available. Preserve both paths in the report so the reader can distinguish a pattern from a single example.
 - Never impose alien architecture (never demand a ViewModel in an MV module, remove ViewModel in MVVM, or impose native SwiftUI patterns onto BDUI).
 - Precedence is strict: Level 1 `ios_min` ([version gates](../shared/version-gates.md)) > Level 2 verified memory & repo docs/linters > Level 3 sibling evidence.

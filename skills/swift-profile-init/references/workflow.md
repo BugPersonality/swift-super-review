@@ -4,10 +4,10 @@ Safely create or update `profile.md` in `~/.codex/swift-craft/<project-slug>/pro
 
 ## Step 0: Resolve Memory Path & Write Target
 
-1. **List-First + Worktree-Safe Slug Resolution:** resolve `~/.codex/swift-craft/<project-slug>/` per [project-memory.md](shared/project-memory.md) — start with `ls -d "$HOME/.codex/swift-craft/${BASE}"* 2>/dev/null || ls "$HOME/.codex/swift-craft" 2>/dev/null`, and disambiguate multiple matches via `SHA-256` of canonical `git rev-parse --git-common-dir` using unified read/write precedence. If duplicate `<BASE>` and `<BASE>-<HASH6>` directories exist for the same repo, warn the user in Russian and suggest `$swift-learn rebuild` to consolidate them.
+1. Resolve the exact `<BASE>-<HASH6>` target via [Phase 0 §0.3](shared/phase0-profile.md) and follow [project-memory.md](shared/project-memory.md). Never import by basename.
 2. **Choose target path:**
    - **Default (zero-footprint):** `~/.codex/swift-craft/<project-slug>/profile.md` — zero files or edits in the work repository.
-   - **Explicit `--in-repo` opt-in:** `.super-review/profile.md` inside the work repository **only** when the user explicitly passed `--in-repo` or requested an in-repo team profile.
+   - **Explicit `--in-repo` opt-in:** `.super-review/profile.md` inside the work repository **only** when the user explicitly passed `--in-repo` and approves this exact destination and draft. A team profile request alone does not enable writes to the repository.
 3. **Preserve existing edits:** if the target `profile.md` already exists, read it first so custom exceptions and manual notes are preserved. In default mode, also read `.super-review/profile.md` if present to inherit verified team facts.
 
 ## Step 1: Adaptive Build-System & Target Lock Scan (Read-Only)
@@ -16,6 +16,7 @@ Inspect only the build manifests that actually exist in the repository (SPM, Tui
 
 Extract each fact with its exact source file path:
 
+- Record `build_sdk` and `swift_compiler` separately per module per Phase 0. Preserve unknowns.
 - **`ios_min`:** lowest applicable iOS deployment target across app targets and shared modules (noting per-module differences where relevant).
 - **`swift_language_mode`:** `SWIFT_VERSION` / `swiftLanguageModes` (e.g., `5`, `5.10`, `6`).
 - **`SWIFT_STRICT_CONCURRENCY`:** `minimal` | `targeted` | `complete` | `unset`.
@@ -47,7 +48,7 @@ Mark any unverified setting `unknown (проверить руками)` — neve
    - the exact target write path (`~/.codex/swift-craft/<project-slug>/profile.md` or `.super-review/profile.md` for `--in-repo`);
    - inspected source files supporting each extracted fact and any `unknown` items requiring confirmation.
 3. Stop and ask for explicit approval (`да / правки / отмена`).
-4. Write `profile.md` **only** after explicit confirmation (creating parent directories if needed). Never touch any other file or `.gitignore` in the work repository.
+4. Recheck the approved path and unchanged contents. Refuse symlink traversal, including `.super-review` and `profile.md`. Write `profile.md` **only** after explicit confirmation (creating parent directories if needed). Never touch any other file or `.gitignore` in the work repository.
 
 ## Done When
 

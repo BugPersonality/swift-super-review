@@ -1,4 +1,4 @@
-# Project Taste Rules (Active Memory for Eval 05)
+# Project Taste Rules
 
 ## [swiftui-view]
 

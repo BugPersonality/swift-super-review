@@ -1,0 +1,22 @@
+[
+  ["swiftlang/swift-foundation",2509,"Sources/FoundationEssentials/StringFormatting/StringFormattingCore.swift",220,"a5e5244c9126dd88743b4fe38c281909a60c5f45","5663497d6816a5e62566bb5740200273c215d737"],
+  ["airbnb/lottie-ios",2710,"Sources/Private/MainThread/NodeRenderSystem/Nodes/OutputNodes/Renderables/GradientStrokeRenderer.swift",35,"1fb4d7d5b45b0e81239c0c0cab95136a10153762","92136fefe107f07c368088a77140f02aa98ba199"],
+  ["apple/swift-collections",888,"Sources/ContainersPreview/Protocols/Container/Container+SpanwiseZip.swift",55,"3b10d15a65b1f390cb1a191b1c30ca3fad28d8d8","ebd18685053241e6fe4d0c813c59387f508dbba9"],
+  ["apple/swift-collections",845,"Sources/ContainersPreview/Protocols/Container/ContainerIterator.swift",90,"9e74a3f71fecbbb459b60d36660ff5e83ddd404c","fc11462e69879f5a410431cbbab615980e7711fc"],
+  ["apple/swift-collections",894,"Sources/RopeModule/BigString/Basics/BigString+Metrics.swift",153,"1fafba0208bc3daf47ecd707fc41d2f40c4337e7","a7abbcdccbba3d3ca22aa4535774d6a8c1853521"],
+  ["onevcat/Kingfisher",2663,"Sources/Networking/SessionDelegate.swift",80,"cf23b422d0e25779a1510a8da1a0bb461552318d","2c39122964077f5a7f207002c3513010a2f1aae5"],
+  ["apple/swift-collections",886,"Sources/RopeModule/BigString/Basics/BigString+Metrics.swift",265,"3b10d15a65b1f390cb1a191b1c30ca3fad28d8d8","92e6ba90ad7ddd7a6743aab103d93bdb6e5a5fb3"],
+  ["apple/swift-collections",887,"Sources/RopeModule/BigString/Views/BigSubstring+UTF16View.swift",70,"3b10d15a65b1f390cb1a191b1c30ca3fad28d8d8","49d8c2d22de2f0b5a92982e7b265b6949752e1b1"],
+  ["onevcat/Kingfisher",2632,"Sources/Image/ImageProcessor.swift",480,"ac5e07b2c32395dcdd8fbd217155517c2f77be4c","65da09ea7ae2f87ce51bb12b6ede47a70305cdfc"],
+  ["swiftlang/swift-foundation",2472,"Sources/NewCodable/JSON/ParserState.swift",1125,"dbe73db6818308a5778ba959f05e77cac1a3151f","84382126b33454d2077a5bd2201aebc3147152b0"],
+  ["onevcat/Kingfisher",2617,"Sources/Networking/ImagePrefetcher.swift",335,"503d8e875623dcc3c1482370c4cd54579b9fa5ce","178c38d883025e5074f208b3613163a66e545ff5"],
+  ["onevcat/Kingfisher",2645,"Sources/General/KingfisherManager.swift",785,"c2be03f1d5e4ac95d4f8efb0696c22c4e466e41b","d04851bc3090481127188d69367b8f95e77020da"],
+  ["onevcat/Kingfisher",2618,"Sources/Networking/ImageDownloader.swift",170,"503d8e875623dcc3c1482370c4cd54579b9fa5ce","e0da212052b1c740cf0bb9d438ddea41e3886d3d"],
+  ["apple/swift-collections",817,"Sources/ContainersPreview/Conformances/RigidArray+Container.swift",165,"1233c97689437d43e742375c35ee9b367a48fdd4","ffd6fe4a3f4ba28bf0acf2605709db097ba4240f"],
+  ["apple/swift-collections",775,"Sources/SpanPreview/OutputSpan+InputSpanHelpers.swift",44,"b905c889ff75059b8ef0bde480fe55948147b1e6","ff3c6e58ce810fe923951a198eeb89cfa3b4a41b"],
+  ["apple/swift-collections",766,"Sources/SpanPreview/InputSpan.swift",432,"35a1edcb8ebd2bfe251d587f0b69e62af28f508c","4ff4e75436935834b67a5f16833fd0501d37fe3e"],
+  ["apple/swift-collections",798,"Sources/BitCollections/BitArray/BitArray+Shifts.swift",75,"c141f557b056d07353675d756d194fc6598cd956","c266fe92b1327f7f09057c75054c53a8e3dd0803"],
+  ["apple/swift-collections",768,"Sources/BasicContainers/RigidSet/RigidSet+Hashable.swift",38,"b905c889ff75059b8ef0bde480fe55948147b1e6","c65469e45fba2297841ca7376f2e4206028101ac"],
+  ["apple/swift-collections",781,"Sources/BasicContainers/RigidArray/RigidArray+Replacements.swift",95,"b905c889ff75059b8ef0bde480fe55948147b1e6","96648ca1d83bf0cce7ecf51d0da40782f66f78c4"],
+  ["apple/swift-collections",794,"Sources/ContainersPreview/Protocols/Iterable/BorrowingIteratorProtocol+Map.swift",134,"da4ca36d4aed945bb8b883fd346e3ed841cc420e","3715fdb90f5e2c25bfff4615467c731a85addcf9"]
+]

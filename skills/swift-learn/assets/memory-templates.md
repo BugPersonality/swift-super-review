@@ -186,7 +186,7 @@ struct SummaryCardView: View {
 > One line per verified reusable component in `shared_ui_roots`. `$swift-craft` checks this catalog before designing new UI; review skills use it to catch reinvented controls. Open the cited file to verify APIs before reusing.
 
 ## DesignSystem
-- `DSButton` — `Modules/DesignSystem/Buttons/DSButton.swift` — primary/secondary button with loading state and style tokens.
+- `DSButton` — `Modules/DesignSystem/Buttons/DSButton.swift` — DesignSystem consumers · primary/secondary button with loading state and style tokens.
 - `DSBadgeView` — `Modules/DesignSystem/Badges/DSBadgeView.swift` — status/discount badge using system typography and semantic colors.
 - `DSShimmerModifier` — `Modules/DesignSystem/Modifiers/DSShimmerModifier.swift` — standard skeleton loading modifier.
 
@@ -208,6 +208,6 @@ struct SummaryCardView: View {
 
 > Non-inferable project traps and recurring MR blockers that sibling files and linters do not make obvious. Keep entries lean and revoke resolved traps in `$swift-learn compact` or `rebuild`.
 
-- **Scope:** `bdui · new widget registration` · `added: 2026-12` · `source: MR #389` — Register every new BDUI widget in `BDUIWidgetRegistry.swift` and preserve the stable backend `widget.id` (never synthesize `UUID()` per render).
-- **Scope:** `checkout · SwiftUI presentation layer` · `added: 2026-12` · `source: MR #418` — Coordinator guarantees non-empty `cartId` at flow entry; omit redundant `guard !cartId.isEmpty` branches inside downstream `View`s.
+- **Scope:** `bdui · new widget registration` · **Rule:** Register the widget with its stable backend ID to preserve identity. **Boundary:** Applies to registry-backed widgets only. · `added: 2026-12` · `source: MR #389`
+- **Scope:** `checkout · SwiftUI presentation layer` · **Rule:** Rely on the coordinator's non-empty `cartId` guarantee to avoid duplicate guards. **Boundary:** Validate other entry points at their own boundaries. · `added: 2026-12` · `source: MR #418`
 ```

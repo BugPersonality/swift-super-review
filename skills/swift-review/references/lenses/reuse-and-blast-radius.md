@@ -14,7 +14,7 @@ Audit **Data / Mapper / Model** reuse separately from **Visual Renderer / View**
 ### Hard Proof Rule (Side A)
 Emit a reuse finding **only** when quoting BOTH:
 1. The new code in the diff (`path:L..L`), AND
-2. The **exact existing repository path, symbol name, and lines** proving the existing mapper, token, or component covers the requirement cleanly on `ios_min`.
+2. The **exact existing repository path, symbol name, and lines** proving the existing mapper, token, or component covers the requirement cleanly on `ios_min`. Include the verified initializer or method signature with argument labels and relevant option values in the report.
 
 Emit nothing if no verified in-repo equivalent exists (never suggest speculative "check if DesignSystem has one" advice).
 

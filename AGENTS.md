@@ -20,7 +20,7 @@ Maintaining this plugin repository itself permits edits, builds, validation, and
 
 ## Required Verification Before Committing
 
-Run all three commands (requires Node.js `>=22.6.0`, zero npm packages needed):
+Run all three commands (requires Node.js `^22.18.0 || >=24.0.0`, zero npm packages needed):
 
 ```bash
 npm run build

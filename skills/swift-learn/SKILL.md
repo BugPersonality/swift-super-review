@@ -31,6 +31,6 @@ Distills personal Swift, SwiftUI, UIKit hybrid, and BDUI conventions, live exemp
 ## Execution
 
 1. If the user asks for help, briefly explain the 6 modes and zero-footprint guarantee in Russian, then stop.
-2. Follow [workflow.md](references/workflow.md) to resolve `~/.codex/swift-craft/<project-slug>/` via List-First discovery, confirm `ios_min` and linters via [phase0-profile.md](references/shared/phase0-profile.md) and [version-gates.md](references/shared/version-gates.md), and load **only** the single selected mode file under `references/modes/`.
+2. Follow [workflow.md](references/workflow.md) to resolve `~/.codex/swift-craft/<project-slug>/` via exact project lookup, confirm `ios_min` and linters via [phase0-profile.md](references/shared/phase0-profile.md) and [version-gates.md](references/shared/version-gates.md), and load **only** the single selected mode file under `references/modes/`.
 3. Filter, widen existing rules first, and generalize candidates per [distillation-rubric.md](references/distillation-rubric.md); format memory files per [memory-templates.md](assets/memory-templates.md).
 4. Present the Russian preview/diff and wait for explicit confirmation before writing anything inside `~/.codex/swift-craft/<project-slug>/`.

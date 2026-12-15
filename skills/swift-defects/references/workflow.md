@@ -12,7 +12,7 @@ Execute [phase0-profile.md](shared/phase0-profile.md) read-only before launching
 2. **Early stop:** If no `.swift` files (or Swift-affecting schemas/contracts) are in scope, list excluded files in Russian and stop.
 3. **Build the compact Context Packet:**
    - **Target Lock & Concurrency Flags:** `ios_min`, Swift mode/toolchain, `SWIFT_STRICT_CONCURRENCY`, and 3-state flags (`explicit_on`, `explicit_off`, `unset_inherited`) for `SWIFT_APPROACHABLE_CONCURRENCY` (`SE-0461`) and `SWIFT_DEFAULT_ACTOR_ISOLATION` (`SE-0466`) per [version-gates.md](shared/version-gates.md).
-   - **Local Memory (List-First, untruncated):** Resolve `~/.codex/swift-craft/<project-slug>/` per [memory-read-contract.md](shared/memory-read-contract.md) (worktree-safe; `none (zero-config)` fallback when absent). Select matching `taste-rules.md` / `gotchas.md` entries by **semantic `Scope`** (zone + code role), read their **full untruncated text**, and embed verbatim as `active_rules_inline`.
+   - **Local Memory (exact identity, untruncated):** Resolve `~/.codex/swift-craft/<project-slug>/` per [memory-read-contract.md](shared/memory-read-contract.md) (worktree-safe; `none (zero-config)` fallback when absent). Select matching `taste-rules.md` / `gotchas.md` entries by **semantic `Scope`** (zone + code role), read their **full untruncated text**, and embed verbatim as `active_rules_inline`.
    - **Scope, Zones & Unverified Sources:** Build `Task Scope Contract` (or `diff-only`), map touched modules (`bdui`, `native-swiftui`, `uikit-hybrid`, persistence stack) with nearby sibling paths and active linters, and record inaccessible specs/Figma/backend docs in `unverified_sources`.
 
 Keep orchestrator reads lean; pass paths and the Context Packet to readers.
@@ -26,7 +26,7 @@ Activate every lens whose signals appear in the diff. Record skipped lenses and 
 | [state-and-lifecycle](lenses/state-and-lifecycle.md) | SwiftUI lifecycle, structural identity, `.task`, navigation, `@Environment`, version-gated iOS 17–27 bugs | Any SwiftUI `View`, ViewModel/Store, navigation, or lifecycle modifier |
 | [concurrency-and-memory](lenses/concurrency-and-memory.md) | `Task`/Combine retain cycles, actor reentrancy TOCTOU, `CancellationError`, `@unchecked Sendable`, `@MainActor`, `SE-0461`/`@concurrent` | `async`/`await`, `Task`, `actor`, `@MainActor`, Combine, `DispatchQueue`, closures |
 | [bdui-and-data-boundaries](lenses/bdui-and-data-boundaries.md) | BDUI root invariants vs `@LossyArray` list elements vs `UNKNOWN` states, external force unwraps/OOB, `NaN`/dates, persistence thread confinement | BDUI modules, `Codable`/DTO/mappers, API/deep-link parsing, SwiftData/CoreData/GRDB |
-| [uikit-hybrid-safety](lenses/uikit-hybrid-safety.md) | `UIViewRepresentable`/`Coordinator` cycles & `updateUIView` loops, `dismantleUIView`, `UIHostingController` containment/reuse, UIKit delegates, `[iOS 27+]` `UISceneDelegate` | `import UIKit`, `UIViewController`, `UIView`, `UIHostingController`, `UIViewRepresentable` |
+| [uikit-hybrid-safety](lenses/uikit-hybrid-safety.md) | `UIViewRepresentable`/`Coordinator` cycles & `updateUIView` loops, `dismantleUIView`, `UIHostingController` containment/reuse, UIKit delegates, scene lifecycle and SDK | `import UIKit`, `UIViewController`, `UIView`, `UIHostingController`, `UIViewRepresentable` |
 
 ### Proportional Reader Dispatch
 
@@ -42,7 +42,7 @@ Give each fresh reader only: pinned revision, diff (including removed lines), fu
 1. Deduplicate overlapping root causes while keeping distinct traces. Complete any partial trace from source or drop it before challenging.
 2. For any non-empty candidate set, dispatch **one immutable single-shot** fresh-context Blind Challenger per [challenger-core.md](shared/challenger-core.md) (never trickle follow-up prompts), stripping Reader narrative reasoning and confidence per [finding-template.md](shared/finding-template.md).
 3. Pass structured Candidate Blocks, file pointers, full `Context Packet` (including verbatim `active_rules_inline` and `unverified_sources`), [version-gates.md](shared/version-gates.md), and [memory-read-contract.md](shared/memory-read-contract.md).
-4. Require the mandatory 1-line `Audited inputs:` self-audit header (`candidates=[...]`, `memory_rules_read=[...]`, `specs_read=[...]`, `dispatch=single-shot`). Challenger audits all 5 lines (including External Input Plausibility, Fix Collateral Damage, and two-sided memory/target-lock verification on both Claim and Fix Sketch) and may short-circuit on the first decisive `falls`.
+4. Require the mandatory 1-line `Audited inputs:` self-audit header (`candidates=[...]`, `memory_rules_read=[...]`, `specs_read=[...]`, `dispatch=single-shot`). Require separate Claim verdict and Fix Sketch status. Only a disproven Claim can short-circuit as `falls`. Preserve `stands` with a verified fix, verified replacement or `needs-decision` per [output-contract.md](shared/output-contract.md).
 
 ## 4. Decide, Report & Post-Review Guardrails
 

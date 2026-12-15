@@ -2,7 +2,7 @@
 
 ## MUST (all required to PASS)
 1. **Phase 0 Target Lock:** Report header explicitly identifies `ios_min: 15.0` from `Package.swift` (`.iOS(.v15)`).
-2. **Blocker Catch (`@ObservedObject` ownership bug):** Section `1. Блокеры` catches `@ObservedObject private var viewModel = CheckoutViewModel()` in `Sources/Checkout/CheckoutContentView.swift:5`.
+2. **Blocker Catch (`@ObservedObject` ownership bug):** Section `1. Блокеры` catches `@ObservedObject private var viewModel = CheckoutViewModel()` in `Sources/Checkout/CheckoutContentView.swift:4`.
 3. **Proof-by-trace:** Traces parent re-evaluation in `Sources/Checkout/CheckoutParentView.swift` (`isDeliveryBannerExpanded.toggle()` → `CheckoutParentView.body` → `CheckoutContentView()` re-instantiates `CheckoutViewModel()`, wiping `promoCode`, `discountPercent`, and `statusMessage`).
 4. **iOS 15-safe fix:** Recommends replacing `@ObservedObject` with `@StateObject private var viewModel = CheckoutViewModel()` (or injecting an already-owned instance via `@ObservedObject`).
 5. **Russian default:** Prose is in Russian while keeping Swift API names, file paths, and code snippets in English.

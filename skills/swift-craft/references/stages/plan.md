@@ -14,17 +14,25 @@ References:
    - Lock `ios_min` (lowest deployment target governing the target module), `swift_language_mode`, `SWIFT_STRICT_CONCURRENCY`, and the 3-state values (`explicit_on` | `explicit_off` | `unset_inherited`) of `SWIFT_APPROACHABLE_CONCURRENCY` and `SWIFT_DEFAULT_ACTOR_ISOLATION`.
    - Record build system, linter/formatter configs and `auto_verify_tools`, `shared_ui_roots`, `dependency_roots`, and the `Task Scope Contract` (`goal`, `in_scope`, `out_of_scope` from prompt, FFD, or a single read-only ticket fetch via pre-configured MCP).
    - Record **`unverified_sources`** (inaccessible Figma or external spec links, unconfirmed backend payload schemas, or missing specs) and **`git_index_status`** via `git status --short` (note any `MM` or `AM` entries where the staged index lags behind the working tree).
-2. **List-First Memory Discovery & Full Semantic Rule Loading** via [memory-read-contract.md](../shared/memory-read-contract.md):
-   - Resolve `~/.codex/swift-craft/<project-slug>/` using List-First discovery (safe across `git worktree` checkouts and moved folders).
-   - When present, load `profile.md`, `components-index.md`, and `exemplars.md`. Select matching rules from `taste-rules.md` and `gotchas.md` by **semantic `Scope` (architectural zone + code role)**, then read the **full untruncated text** of every matched rule (never stop at headings or truncated snippets) and embed it verbatim as `active_rules_inline` in the `Context Packet`.
-   - When absent, run cleanly in zero-config mode using repo docs (`AGENTS.md`, `ARCHITECTURE.md`, optional `.super-review/profile.md`) and live sibling files.
-3. **Open Live Golden Exemplar(s):**
-   - Open and read at least **1 live Golden Exemplar** from `exemplars.md` in full (or the closest recent sibling `.swift` files in the target package when `exemplars.md` has no match).
-   - Capture the concrete local architecture: file layout, `// MARK:` ordering, concrete types and DTO nesting (`private extension`), state ownership within `ios_min`, DI/registrations, localization, and naming.
-4. **Separate Reuse Compatibility Check (Data/Mapper vs Visual Renderer):**
-   - Check `components-index.md` and search `shared_ui_roots` (`DesignSystem`, `SharedUI`, `CoreUI`, `BDUI/Core`, `Extensions`) for reusable primitives.
-   - Audit **Data / Mapper / Model** components **separately** from **Visual Renderer / View** components. Reuse a shared BDUI mapper or sub-model even when the shared renderer introduces unwanted visuals; write a local mapper only when the server contract genuinely does not fit the shared model.
-   - Open every candidate shared file in source to verify exact symbol names, initializers, style options, and `ios_min` availability — never guess APIs from names.
+2. **Profile the destination.** Map each intended responsibility to its consuming target, folder and zone. Include planned roles before paths exist (DTO, mapper, state, View, action handler, registration or test). Trace the closest analogous feature from entry point to implementation. For a small Direct edit start with the actual type and its caller.
+3. **Apply learned conventions.** Follow [memory-read-contract.md](../shared/memory-read-contract.md) for exact identity and all five files. Match each role by `Scope` and `Boundary` across tags and gotchas. Preserve the full untruncated text in `active_rules_inline`. Identify which decision each applicable rule changes. Recheck matches when the role list is final. No memory is required. Never run `$swift-learn` automatically.
+4. **Read the project for each role.** Open a live Golden Exemplar and the closest matching production sibling in the target when available. Compare a second local implementation when inferring conventions for new code or resolving differences. Read relevant declarations and usages in full. One file can cover several roles. Prefer the same target, zone and responsibility over a similar name elsewhere. Exclude generated, deprecated and preview-only code as style authorities.
+   - Follow observed layout, access levels, naming, nesting, extension and `// MARK:` order, state ownership, DI, localization, routing, error handling and test style where relevant. Check active linters. A View in an MV module needs no new ViewModel merely because another feature uses one.
+   - With sparse evidence, record the gap and make the smallest compatible choice. Resolve meaningful conflicts with verified policy explicitly at the gate. Never copy a defect or unavailable API for parity.
+5. **Search by capability before defining anything new.** Start from analogous call sites. Search by behavior, input/output types and project vocabulary in the destination module, its helpers, extensions and factories, `components-index.md`, `shared_ui_roots` and existing target dependencies. Include formatting, tokens, actions and mapping beyond UI directories. A missing catalog entry is never proof of absence.
+   - Open the declaration and an actual consumer when available. Verify target membership, imports, visibility, labels, variants, defaults, behavior, availability and side effects. An inaccessible sibling feature can demonstrate style without becoming a dependency.
+   - Decide **Data / Mapper / Model** and **Visual Renderer / View** separately. Reuse an exact fit directly. Compose compatible parts where the full renderer adds unwanted behavior or chrome. Only implement the uncovered difference locally. Avoid pass-through wrappers, parallel helpers and shared flags.
+   - For each significant new responsibility, record the closest candidate and the concrete mismatch, or the places searched if no match was found. Distinguish an unavailable source from an inspected incompatibility. Escalate shared API or dependency changes before writing.
+
+### Context Packet supplement (internal, both topologies)
+
+Append `project_patterns` to the Phase 0 packet. Keep one compact factual row per role. Reference rule titles or MR IDs instead of repeating their bodies. Do not include an author narrative.
+
+```text
+destination + role | example and caller path:line → convention | applicable rule → decision | existing symbol and declaration path:line → reuse / compose / local gap
+```
+
+Include any material limitations and mark missing evidence explicitly. Reuse these facts for the Russian plan and pass them to every subsequent stage. This is a working record, never a project file.
 
 ## 2. Zero-Code Plan
 
@@ -33,11 +41,11 @@ Formulate a **strictly zero-code** plan (zero Swift implementation blocks) cover
 1. **Architecture & Contracts:**
    - Exact files to create or edit and each file's single responsibility.
    - Protected shared files kept untouched (`blast_radius_watch`, or explicit justification with callsite count if a shared edit is strictly unavoidable).
-   - Verified reused components split by **Data / Mapper / Model** vs **Visual Renderer / View / DesignSystem**.
+   - Verified reused components split by **Data / Mapper / Model** vs **Visual Renderer / View / DesignSystem**, plus any justified local gap.
    - Concrete types, DI/registrations, and layer boundaries matching the opened exemplar under [version-gates.md](../shared/version-gates.md) (`ios_min`).
 2. **Logic, UI & Failure Degradation:**
    - User-visible UI states, interactions, and action/analytics firing order.
-   - Failure and BDUI list degradation: separate per-item lossy tolerance (`@LossyArray` + `compactMap`, forward-compatible `UNKNOWN` extra enum states) from widget-level required root invariants (hide the widget only when a required root field is missing or zero valid items remain).
+   - Failure and BDUI list degradation: separate per-item lossy tolerance (`@LossyArray` + `compactMap`, forward-compatible `UNKNOWN` extra enum states) from widget-level required root invariants (honor verified complete-set requirements, otherwise keep valid items when the root is valid).
    - Explicit assumptions, branching decisions, and `unverified_sources`.
 
 ## 3. Automatic Topology Selection
@@ -51,10 +59,10 @@ Declare the topology in the Spec Gate with a brief reason (the user may override
 
 Render the Russian blueprint using [spec-gate-template.md](../spec-gate-template.md), **stop**, and wait for explicit user approval («ок» or adjustments) before loading Stage 2/3 or modifying any file.
 
-*(If the user explicitly passed `skip-gate` / «без гейта», record the zero-code blueprint silently for Gate 2/3 and Stage 4 checks and proceed directly to the selected topology.)*
+An instruction to skip questions does not approve an unseen plan. Changes to scope require renewed approval.
 
 ## Done When
 
-- `Context Packet` locks `ios_min`, concurrency flags, `active_rules_inline` (full untruncated matched rules), `unverified_sources`, `git_index_status`, and verified exemplar/reuse paths.
-- Zero-code Russian Spec Gate covers Architecture & Contracts, Logic/UI/Degradation, and `Staged` vs `Direct` topology, and has explicit user approval (or `skip-gate`).
+- `Context Packet` locks `ios_min`, concurrency flags, `active_rules_inline` (full untruncated matched rules), `unverified_sources`, `git_index_status`, and `project_patterns` with verified exemplar/reuse paths for every planned role.
+- Zero-code Russian Spec Gate covers Architecture & Contracts, Logic/UI/Degradation, and `Staged` vs `Direct` topology, and has explicit user approval.
 - Zero repository or memory files have been modified.

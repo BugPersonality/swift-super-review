@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct CheckoutContentView: View {
-    // BUG: @ObservedObject creates and drops CheckoutViewModel on every parent body re-evaluation.
     @ObservedObject private var viewModel = CheckoutViewModel()
 
     var body: some View {

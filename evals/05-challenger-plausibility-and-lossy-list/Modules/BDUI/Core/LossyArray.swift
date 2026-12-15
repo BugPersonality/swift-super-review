@@ -1,6 +1,5 @@
 import Foundation
 
-/// Decodes an array while skipping individual malformed elements instead of failing the whole payload.
 @propertyWrapper
 public struct LossyArray<Element: Decodable>: Decodable {
     public var wrappedValue: [Element]

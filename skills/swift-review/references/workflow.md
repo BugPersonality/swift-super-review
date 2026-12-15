@@ -12,11 +12,11 @@ Execute [phase0-profile.md](shared/phase0-profile.md) read-only before launching
 2. **Early stop:** If zero `.swift` files are in scope, list excluded files in Russian and stop without spawning readers.
 3. **Build the compact Context Packet:**
    - **Target Lock & Tooling:** `ios_min`, Swift mode/toolchain, 3-state concurrency flags (`SWIFT_APPROACHABLE_CONCURRENCY`, `SWIFT_DEFAULT_ACTOR_ISOLATION`), active linters/formatters, and test framework per [version-gates.md](shared/version-gates.md).
-   - **Local Memory (List-First, untruncated):** Resolve `~/.codex/swift-craft/<project-slug>/` per [memory-read-contract.md](shared/memory-read-contract.md) (worktree-safe; `none (zero-config)` when absent). When present, load `profile.md`, `components-index.md`, matching `exemplars.md` paths, and the **full untruncated text** of `taste-rules.md` / `gotchas.md` entries matched by **semantic `Scope`** (zone + code role), embedding them verbatim as `active_rules_inline`.
+   - **Local Memory (exact identity, untruncated):** Resolve `~/.codex/swift-craft/<project-slug>/` per [memory-read-contract.md](shared/memory-read-contract.md) (worktree-safe; `none (zero-config)` when absent). When present, load `profile.md`, `components-index.md`, matching `exemplars.md` paths, and the **full untruncated text** of `taste-rules.md` / `gotchas.md` entries matched by **semantic `Scope`** (zone + code role), embedding them verbatim as `active_rules_inline`.
    - **Scope & Unverified Sources:** Build `Task Scope Contract` from ticket/FFD (or mark `diff-only`). Record any inaccessible external inputs (Figma, external contract specs, private backend docs) in `unverified_sources`.
    - **Zone Map & Shared UI Roots:** Classify each touched module into `bdui`, `native-swiftui`, or `uikit-hybrid` using precedence (`ios_min` > verified memory/docs/linters > closest recent siblings in the same module), attaching sibling paths and detected `Shared UI Roots`.
 
-Keep orchestrator reads lean: gather metadata, diff, and paths without pulling every file into orchestrator context.
+Keep orchestrator reads lean. For each changed boundary pass the nearest real caller and the implementation that determines the result, as paths. Examples include a protocol default plus the concrete overload, cache writer plus lookup, a request handle plus its late registration. Resolve them in the same revision and target. If unavailable, record the missing dependency rather than treating another target's implementation as proof.
 
 ## 2. Lens & Zone Routing
 
@@ -66,7 +66,7 @@ Give each fresh reader only: pinned revision, exact file list and diff (includin
 2. **Single-shot Blind Challenger:** Whenever >= 1 candidate exists, dispatch **one immutable single-shot** fresh-context Challenger per [challenger-core.md](shared/challenger-core.md) (never skip; never send follow-up prompt trickles).
    - Strip Reader narrative reasoning, intent speculation, and confidence per [finding-template.md](shared/finding-template.md).
    - Provide only structured Candidate Blocks, code pointers, full `Context Packet` (including verbatim `active_rules_inline` and `unverified_sources`), [version-gates.md](shared/version-gates.md), and [memory-read-contract.md](shared/memory-read-contract.md).
-   - Require the mandatory 1-line `Audited inputs:` self-audit header (`candidates=[...]`, `memory_rules_read=[...]`, `specs_read=[...]`, `dispatch=single-shot`). Challenger evaluates all 5 attack lines (External Input Plausibility, Code Trace ≠ Proven Product Requirement, Fix Collateral Damage, real risk vs tradeoff, two-sided memory & target lock checking both Claim and Fix Sketch) and may short-circuit on the first decisive `falls`.
+   - Require the mandatory 1-line `Audited inputs:` self-audit header (`candidates=[...]`, `memory_rules_read=[...]`, `specs_read=[...]`, `dispatch=single-shot`). Require separate Claim verdict and Fix Sketch status. Only a disproven Claim can short-circuit as `falls`. Preserve `stands` with a verified fix, verified replacement or `needs-decision` per [output-contract.md](shared/output-contract.md).
 
 ## 4. Decide, Report & Post-Review Guardrails
 

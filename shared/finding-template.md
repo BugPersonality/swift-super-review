@@ -38,16 +38,17 @@ Strip all Reader confidence commentary and narrative before dispatching the Chal
 Begin every Challenge Result with the mandatory 1-line self-audit header:
 
 ```markdown
-## Challenge Result: <challenge-id>
 Audited inputs: candidates=[C-1, C-2], memory_rules_read=[... or none], specs_read=[... or diff-only], dispatch=single-shot
 
-### C-<lens>-<n> — Verdict: `stands` | `falls` | `tradeoff` | `disputed` | `no verdict`
+### C-<lens>-<n> — Claim verdict: `stands` | `falls` | `tradeoff` | `disputed` | `no verdict`
 - **Line 1 (Trace & External Plausibility):** `<verified | unverified-external-payload | failed: exact counter-quote>`
 - **Line 2 (Callers & Product Requirement):** `<verified | synthetic-only | failed: exact caller/component path>`
 - **Line 3 (Fix Collateral & Proportionality):** `<minimal & safe | collateral-damage: what breaks | bloated/out-of-scope>`
 - **Line 4 (Real Risk vs Tradeoff):** `<real harm | reasoned tradeoff: quote | noise>`
-- **Line 5 (Two-Sided Memory, Semantic Scope & Target Lock):** `<pass | FAIL: ios_min / memory-rule-conflict / fix-violates-memory / alien-arch / linter-dup / internal-slop-hardening>`
-- **Summary:** 1–2 sentences justifying the verdict (and narrowed fix or Section 4 question per [output-contract.md](output-contract.md)).
+- **Line 5 (Two-Sided Memory, Semantic Scope & Target Lock):** `Claim: <pass | conflict + evidence>, Fix: <pass | conflict + evidence>`
+- **Fix Sketch status:** `verified` | `rejected` | `needs-decision` | `skipped` + evidence
+- **Replacement for a rejected fix on stands:** `verified: <alternative + trace, caller, Line 3 and 5 checks>` | `needs-decision: <specific question>`
+- **Summary:** Justify the Claim verdict independently of the fix. Follow [output-contract.md](output-contract.md) for routing.
 ```
 
-**Short-Circuit Notation:** When a line decisively proves `falls`, mark any remaining lines `skipped (short-circuit)` and write `Summary` with exact counter-evidence. All other verdicts (`stands`, `tradeoff`, `disputed`, `no verdict`) must record all 5 lines.
+**Short-Circuit Notation:** Only if counter-evidence against the Claim proves `falls`, mark any remaining lines `skipped (short-circuit)` and write `Summary` with exact counter-evidence. All other verdicts (`stands`, `tradeoff`, `disputed`, `no verdict`) must record all 5 lines.

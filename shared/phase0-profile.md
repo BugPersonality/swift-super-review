@@ -29,6 +29,8 @@ Inspect whichever build manifests exist in the repo root and touched module path
 | **CocoaPods** | `Podfile`, `*.podspec` | `platform :ios, '...'`, `s.ios.deployment_target`, `s.swift_version` |
 | **Bazel** | `BUILD`, `BUILD.bazel`, `*.bzl` | `minimum_os_version`, `copts` (`-swift-version`, `-strict-concurrency`, `-enable-upcoming-feature`) |
 
+Record `build_sdk` and `swift_compiler` separately per module, alongside `ios_min`, Swift language mode and Xcode. Use resolved build logs, pinned toolchains or CI settings. A minimum tools version, unversioned SDKROOT or deployment target alone cannot prove the selected SDK. Mark missing data `unknown`.
+
 ### Concurrency Setting States (Mandatory 3-State Distinction)
 
 For `SWIFT_APPROACHABLE_CONCURRENCY` and `SWIFT_DEFAULT_ACTOR_ISOLATION`, always distinguish all three states (see [version-gates.md](version-gates.md)):
@@ -38,12 +40,46 @@ For `SWIFT_APPROACHABLE_CONCURRENCY` and `SWIFT_DEFAULT_ACTOR_ISOLATION`, always
 
 Record the **lowest `ios_min` applicable to each touched module** (for shared modules, the lowest consumer target). If no manifest reveals `ios_min`, set `ios_min: unknown (assumed conservative iOS 15)`.
 
-## 0.3 Per-Module Zone, Local Memory & Tool Discovery
+## 0.3 Exact Project Identity (All Skills)
 
-Resolve architecture, style, and local memory **per touched module/folder** (a single iOS repo often mixes `bdui`, `native-swiftui`, and `uikit-hybrid`):
+Resolve once from the project root. Always hash the physical Git common directory, even with one match. Linked worktrees share this identity. Use the physical project directory only outside Git.
+
+```bash
+set -eo pipefail
+export LC_ALL=C
+if COMMON_DIR="$(git rev-parse --git-common-dir 2>/dev/null)"; then
+  CANONICAL="$(cd "$COMMON_DIR" && pwd -P)"
+  RAW_NAME="$(basename "$CANONICAL" .git)"
+  if [ "${CANONICAL##*/}" = .git ]; then RAW_NAME="$(basename "$(dirname "$CANONICAL")")"; fi
+else
+  [ ! -e .git ] && [ ! -L .git ] || exit 1
+  CANONICAL="$(pwd -P)"
+  RAW_NAME="$(basename "$CANONICAL")"
+fi
+BASE="$(printf '%s' "$RAW_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
+HASH6="$(printf '%s' "$CANONICAL" | (shasum -a 256 2>/dev/null || sha256sum) | cut -c1-6)"
+[[ "$HASH6" =~ ^[0-9a-f]{6}$ ]]
+ROOT="$HOME/.codex/swift-craft"
+TARGET="$ROOT/${BASE:-swift-project}-$HASH6"
+for path in "$HOME/.codex" "$ROOT" "$TARGET"; do
+  if [ -L "$path" ] || { [ -e "$path" ] && [ ! -d "$path" ]; }; then exit 1; fi
+done
+for file in profile.md taste-rules.md components-index.md exemplars.md gotchas.md; do
+  if [ -L "$TARGET/$file" ] || { [ -e "$TARGET/$file" ] && [ ! -f "$TARGET/$file" ]; }; then exit 1; fi
+done
+if [ -d "$TARGET" ]; then printf '%s\n' "$TARGET"; else printf 'none\n'; fi
+```
+
+- Only the exact `<BASE>-<HASH6>` directory qualifies. Never use prefix matching, an unhashed basename, or a different hash, even for moved checkouts. On `none`, continue without memory. Only approved writers may later create the exact target after preview.
+- On resolution error, broken Git metadata, symlinked memory files, conflicting project identity in a profile, or suspected collision, skip memory and block writes. Recheck identity, paths and unchanged contents before writing. Never follow links outside the authorized directory.
+- Migration requires explicit user binding of a specific old directory to this project before reading it, then separate approval of the Russian import diff via `$swift-learn rebuild`. Never alter the source.
+
+## 0.4 Per-Module Zone, Local Memory & Tool Discovery
+
+Resolve architecture, style, and local memory **per touched module/folder**. For `$swift-craft`, identify the destination target, zone and planned roles even when no corresponding file or diff exists. A single iOS repo often mixes `bdui`, `native-swiftui` and `uikit-hybrid`.
 
 1. **Out-of-repo local project memory (`~/.codex/swift-craft/<project-slug>/`):**
-   - Run **List-First discovery** per `memory-read-contract.md` (in review skills and `$swift-craft`) or `project-memory.md` (in `$swift-learn` and `$swift-profile-init`), using canonical `git rev-parse --git-common-dir` `SHA-256` disambiguation when multiple matches exist.
+   - Use the exact target from §0.3 for both reading and writing.
    - When present, load `profile.md` and `components-index.md`, select rules from `taste-rules.md` and `gotchas.md` by **semantic `Scope` (zone + code role)** (honoring legacy `applies_to:` / tags during migration), read their **full untruncated text**, and embed them verbatim as `active_rules_inline`. Match live paths from `exemplars.md` into `matched_exemplars`.
    - When absent, record `local_memory_path: none (zero-config)`, `loaded_taste_tags: []`, `active_rules_inline: []` — never create files automatically during Phase 0.
 2. **Optional in-repo profile:** `.super-review/profile.md` (supplements or serves as fallback when out-of-repo `profile.md` is absent).
@@ -57,12 +93,14 @@ Also record in the Context Packet:
 
 ## Context Packet Format
 
-Pass this block verbatim to every child agent:
+Pass this block verbatim to every child agent. For `$swift-craft` only, append `project_patterns` per Stage 1. Keep the facts in session context, never in the work repository or project memory.
 
 ```yaml
 project_profile:
   build_systems: [spm, tuist]
   ios_min: "15.0"
+  build_sdk: "iOS 18.0"
+  swift_compiler: "6.0"
   xcode_toolchain: "16.x"
   swift_language_mode: "5"
   swift_strict_concurrency: "targeted" # minimal | targeted | complete | unknown
@@ -83,6 +121,8 @@ zones:
   - path: "Features/Checkout"
     zone: "native-swiftui"
     pattern: "MVVM + ObservableObject"
+    build_sdk: "iOS 18.0"
+    swift_compiler: "6.0"
     ios_min: "15.0"
   - path: "Features/HomeFeed"
     zone: "bdui"

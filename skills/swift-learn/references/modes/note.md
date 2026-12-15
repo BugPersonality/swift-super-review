@@ -14,7 +14,9 @@ Lightweight fast path for turning an explicit user instruction (`$swift-learn з
 
 ## 2. Check Existing Memory & Cross-Tag Conflicts First
 
-Read existing `taste-rules.md` and `gotchas.md` across **all** tags before drafting:
+Check the destination before drafting. For a component or exemplar, verify its declaration or pattern in current source, inspect a local use if available, and update any existing entry for that symbol/path in place. Use its own [project memory format](../shared/project-memory.md), then go to §4. Do not turn a single example into a general rule.
+
+For conventions and traps, read existing `taste-rules.md` and `gotchas.md` across **all** tags:
 
 - If an existing rule already captures this principle with an overly narrow `Scope` or missing `Boundary`, propose **widening or updating that rule** instead of adding a duplicate.
 - If the new preference conflicts with an existing rule in the same or another tag, surface the conflict explicitly and propose either replacing the old rule or separating their `Scope` / `Boundary`.
@@ -28,9 +30,9 @@ Format per [distillation-rubric.md](../distillation-rubric.md) and [memory-templ
 
 ## 4. Russian Preview & Confirmed Patch
 
-1. Show the formatted rule block (or merge/widening diff) in **Russian** (Swift symbols, paths, and snippets in English) and ask for confirmation (`да / правки / отмена`).
+1. Show the proposed entry with its target path (or merge/widening diff) in **Russian** (Swift symbols, paths, and snippets in English) and ask for confirmation (`да / правки / отмена`).
 2. Only after explicit confirmation, apply a targeted incremental patch inside `~/.codex/swift-craft/<project-slug>/` without dropping existing confirmed rules or touching the work repository.
 
 ## Done When
 
-- Existing memory was checked across all tags, the rule is formatted semantically under `ios_min`, and only the confirmed incremental patch was written outside the work repo.
+- Existing memory was checked across all tags, the entry follows its destination format under `ios_min`, and only the confirmed incremental patch was written outside the work repo.

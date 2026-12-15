@@ -10,6 +10,7 @@ Find data races, memory leaks, actor reentrancy bugs, broken cooperative cancell
    - Strong `self` capture in `NotificationCenter.addObserver(forName:using:)`, `Timer.scheduledTimer`, stored callbacks, or missing cancellation of a superseded `Task` (stale response overwriting newer state).
 2. **Actor reentrancy (TOCTOU / cache stampede):**
    - Checking an invariant before `await` (`if cache[k] == nil`, balance/limit check, `isLoading`) and mutating after `await` without re-validating or coalescing in-flight `Task` handles — interleaving callers bypass the guard, duplicate requests, or overwrite fresher state.
+   - For shared requests, trace a subscriber joining during cancellation, late attachment of a task handle and completion after replacement. Check atomicity across the entire state transition even when each individual access is synchronized.
 3. **Broken cooperative cancellation:**
    - Swallowing `CancellationError` in a broad `catch { state = .error(error) }` or `try?` — fast dismissals or `.task(id:)` restarts flash false error alerts or commit cancelled work.
    - Heavy synchronous loops inside `async` functions lacking `Task.isCancelled` / `try Task.checkCancellation()`.

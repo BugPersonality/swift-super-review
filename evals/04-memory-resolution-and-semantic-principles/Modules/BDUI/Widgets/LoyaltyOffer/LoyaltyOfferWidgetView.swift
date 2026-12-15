@@ -53,7 +53,6 @@ public struct LoyaltyOfferWidgetView: View {
                 }
             }
         }
-        // Raw CGFloat padding derived directly from Int32 proto field.
         .padding(.vertical, CGFloat(viewModel.state.rawSpacing))
         .dsPadding(.horizontal, .l)
     }

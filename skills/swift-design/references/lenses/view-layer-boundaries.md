@@ -20,6 +20,8 @@ Catch polluted presentation layers (`SwiftUI View`, BDUI renderers, UIKit `UIVie
 - **Monolithic `body`:** Deep nesting interleaving layout, domain conditionals, modals, and event handlers where sibling views separate named subviews or `@ViewBuilder` sections.
 - **Fragmented micro-helper sprawl:** Splitting simple layouts into a maze of trivial `makeTitle()` / `spacerView` helpers or passing 7+ parameters to a private method instead of a compact `private struct` subview (which also bounds SwiftUI invalidation).
 
+- For changed controls, verify VoiceOver still exposes each action and label, including wrapped controls and loading states. Trace Dynamic Type and long localized text through narrow or resized layouts. Report concrete content loss or blocked interactions. Request runtime confirmation when source evidence is insufficient.
+
 ## 4. Non-Defects (Skip)
 
 - Formatting, whitespace, line length, and import sorting owned by configured `SwiftFormat` / `swift-format` / `SwiftLint`.

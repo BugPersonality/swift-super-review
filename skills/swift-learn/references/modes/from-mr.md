@@ -25,7 +25,7 @@ Read existing `taste-rules.md`, `gotchas.md`, and `components-index.md` first:
 - If an existing rule already captures the principle with a narrow `Scope` or missing `Boundary`, propose **widening/clarifying it** (preserving and appending `source: MR #...`) rather than duplicating it.
 - Lift every remaining blocker via **`Из правки → Принцип`** so it applies to unseen future widgets/modules without naming the original MR's specific screen or filename, and attach **`source: MR #<id>`** and **`added: YYYY-MM`**:
   - Architectural / stylistic gate → **`taste-rules.md`** under one canonical tag (`Scope / Rule / Boundary / Anchor`, optional positive-only Swift snippet obeying `ios_min`, optional 1-line `Pitfall:`).
-  - Non-inferable project trap (analytics ordering, BDUI schema quirk, build/registry trap) → **`gotchas.md`** (`Scope`, trap + rule, `source: MR #...`, `added: YYYY-MM`).
+  - Non-inferable project trap (analytics ordering, BDUI schema quirk, build/registry trap) → **`gotchas.md`** (`Scope`, trap + `Rule`, `Boundary`, `source: MR #...`, `added: YYYY-MM`).
   - Reviewer pointed to an existing shared component → **`components-index.md`** (verify the live path first; add a `[reuse]` rule if recurring).
 - Check cross-tag contradictions across all tags before presenting the proposal.
 

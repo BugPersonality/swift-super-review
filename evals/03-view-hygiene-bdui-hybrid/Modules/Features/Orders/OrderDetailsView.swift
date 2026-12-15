@@ -1,7 +1,6 @@
 import Foundation
 import SwiftUI
 
-// PR: leaks business calculation, NumberFormatter allocation, mirrored @State, and URLSession networking into View.
 struct OrderDetailsView: View {
     @ObservedObject var viewModel: OrderDetailsViewModel
     @State private var mirroredStatus: String = ""

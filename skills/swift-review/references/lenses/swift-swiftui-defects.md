@@ -23,16 +23,25 @@ Find falsifiable runtime defects: crashes, data loss, memory leaks, data races, 
 - **UIKit bridges:** `Coordinator` retain cycle via direct method reference (`control.onTap = context.coordinator.handleTap`); synchronous `@Binding`/`@State` mutation inside `updateUIView` (directly or via delegate callbacks); stale `coordinator.parent` not updated in `updateUIView`; missing teardown of KVO, `NotificationCenter`, `CADisplayLink`, `AVPlayer` time observers, or `WKScriptMessageHandler` in `dismantleUIView` / `Coordinator.deinit`; missing `UIHostingController` child VC containment or cell-reuse state/sizing bugs.
 - **BDUI contract & list granularity:**
   - Missing required **root** fields (`type`, required `heading`, critical price/CTA) must drop/hide the widget instead of silently rendering broken defaults (`?? ""`, `?? 0`).
-  - Individual **list elements** must fail lossily (`@LossyArray` + `compactMap`), hiding the widget only when 0 valid items remain — flag whole-widget rejection on `mapped.count != raw.count`.
+  - For contracts allowing partial lists, individual **list elements** must fail lossily (`@LossyArray` + `compactMap`), hiding the widget only when 0 valid items remain — flag whole-widget rejection on `mapped.count != raw.count`.
   - Forward-compatible **`UNKNOWN` extra enum states** must degrade/skip while valid states remain — never equate them with missing required root fields or throw across the screen decode.
 - **Data & persistence boundaries:** Force unwraps (`!`) or unchecked indexing on external payloads; division-by-zero producing CoreGraphics `NaN`; `DateFormatter` parsing server dates without `en_US_POSIX` and fixed `timeZone`; passing non-`Sendable` `@Model`/`ModelContext` (`[iOS 17+]`) or `NSManagedObject` across threads/actors instead of `PersistentIdentifier` / `NSManagedObjectID`.
+
+### 4. Trace the relevant Swift invariant
+
+Choose by code shape. Trace one ordinary input and the smallest boundary input that exercises a different path. Check independent failure paths even after finding the first bug.
+- **Collections, strings and parsers:** Track owner, bounds and units of each index. Trace an empty slice, a nonzero start or a partial final batch. Compare consumed vs requested counts, forward vs backward limits and termination when the next read makes no progress. For Unicode, distinguish a byte, code unit, scalar and character.
+- **Shared work and caches:** Trace lookup, registration, cancellation and completion in order, including a second subscriber arriving during teardown. Check that the entire invariant is protected, options and keys reach each lookup, and a handle can still cancel work that starts later.
+- **Ownership and callbacks:** Follow the throwing path and the success path. Check which values remain initialized and who owns cleanup after a partial transfer. For protocol defaults, resolve actual dispatch before claiming recursion.
+
+If a missing caller, overload or upstream guarantee determines the outcome, name that missing evidence. Never turn a plausible boundary input into a proven contract.
 
 ## Section B — Version-Gated Defects (Verify `Project Profile` First!)
 
 - **`[iOS 17–26]` (`@Observable` + `@State`):** `@State private var vm = HeavyVM()` executes `HeavyVM.init()` eagerly on every parent re-render (pre-iOS 27 `@State` macro) — flag `Task`, timers, or I/O in such `init()`. Also flag `withObservationTracking` reading synchronously inside one-shot `willSet` `onChange`, and `@Observable` conflicting with property wrappers missing `@ObservationIgnored`.
 - **`[Swift 6.2+]` (`SE-0461` / `SE-0466`):** When `SWIFT_APPROACHABLE_CONCURRENCY = explicit_on`, `nonisolated async` inherits caller isolation (`nonisolated(nonsending)`); flag heavy CPU/decoding/IO `nonisolated async` called from `@MainActor` without `@concurrent`. Check `SWIFT_DEFAULT_ACTOR_ISOLATION` independently — never flag missing `@MainActor` when default isolation is `MainActor`.
 - **`[iOS 26+]`:** `Task.immediate` (`SE-0472`) synchronous reentrancy before first `await`; Liquid Glass `.glassEffect()` missing explicit shape (`in:`), `.rotationEffect` on glass leaf, missing `accessibilityReduceTransparency`/`accessibilityReduceMotion` fallback, or `.tabBarMinimizeBehavior` overlap; `LanguageModelSession` called without checking `SystemLanguageModel.default.availability`.
-- **`[iOS 27+ / Swift 6.4+]`:** Custom `init` writing `_prop = State(initialValue:)` breaking the `@State` macro; `UIScreen.main.bounds` / hardcoded portrait widths breaking resizable iPhone windows; missing `UISceneDelegate` on iOS 27+ UIKit/hybrid targets; fire-and-forget `defer { Task { await close() } }` where `async defer` (`SE-0493`) is required for teardown ordering.
+- **`[iOS 27+ / Swift 6.4+]`:** Custom `init` writing `_prop = State(initialValue:)` breaking the `@State` macro; `UIScreen.main.bounds` / hardcoded portrait widths breaking resizable iPhone windows; fire-and-forget `defer { Task { await close() } }` where `async defer` (`SE-0493`) is required for teardown ordering.
 
 ## Proof Requirement
 

@@ -4,7 +4,7 @@ Thin entry router for `~/.codex/swift-craft/<project-slug>/`. Read [project-memo
 
 ## Phase 0: Read-Only Discovery (Every Run)
 
-1. **List-First Memory Discovery:** resolve `~/.codex/swift-craft/<project-slug>/` per [project-memory.md](shared/project-memory.md) — start with `ls -d "$HOME/.codex/swift-craft/${BASE}"* 2>/dev/null || ls "$HOME/.codex/swift-craft" 2>/dev/null` and, on multiple matches, disambiguate with `SHA-256` of canonical `git rev-parse --git-common-dir` (worktree-safe, unified read/write precedence). Note which of the 5 files (`profile.md`, `taste-rules.md`, `exemplars.md`, `components-index.md`, `gotchas.md`) exist, and flag duplicate `<BASE>` vs `<BASE>-<HASH6>` folders if both are present.
+1. Resolve the exact `<BASE>-<HASH6>` target via [Phase 0 §0.3](shared/phase0-profile.md) and follow [project-memory.md](shared/project-memory.md). Never import by basename.
 2. **Target Lock & Linters:** read existing `profile.md` or run a minimal read-only [phase0-profile.md](shared/phase0-profile.md) check for `ios_min`, Swift concurrency settings, and active `.swiftlint.yml` / `.swiftformat` / `.swift-format`. Every rule and Swift snippet must obey [version-gates.md](shared/version-gates.md) and stay out of linter-owned formatting.
 
 ## Mode Auto-Routing (Load ONE Mode Only)
@@ -24,4 +24,6 @@ Match explicit subcommands or natural Russian/English phrasing, then read **only
 
 - Keep the work repository strictly read-only at all times.
 - Present every preview, `Из правки → Принцип` abstraction diff, migration report, and confirmation prompt in **Russian** (Swift symbols, file paths, and code snippets in English) unless the user asks for another language.
+- Keep each entry useful to a future implementation. For a rule name the role and exception. For an exemplar name the pattern. For a component verify the symbol, capability and consumption scope in live source per [project memory](shared/project-memory.md). Keep this distinction in every mode.
+- Number independent changes and show their destinations. Stop for confirmation. Apply only the selected numbers on partial approval. Cancellation, ambiguity or requested revisions authorize no writes, including directory creation.
 - Write inside `~/.codex/swift-craft/<project-slug>/` **only** after explicit user approval (`да / правки / отмена`).

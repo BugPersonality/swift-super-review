@@ -1,11 +1,4 @@
-# Project Taste Rules (Sample Local Memory Snapshot)
-
-<!--
-Resolved via List-First discovery from ~/.codex/swift-craft/<BASE>-<HASH6>/taste-rules.md
-(worktree-safe via `git rev-parse --git-common-dir` SHA-256 when 2+ folders match).
-All rules use semantic Scope matching (3rd-Widget Test): Anchors cite unrelated earlier widgets
-and must NOT act as filename allowlists blocking `LoyaltyOfferWidget*`.
--->
+# Project Taste Rules
 
 ## [swiftui-view]
 

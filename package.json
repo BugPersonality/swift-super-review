@@ -6,7 +6,7 @@
   "description": "Swift-only zero-runtime plugin for OpenAI Codex CLI/App and Microsoft FreeHand: proof-by-trace code review with blind challenger, adaptive staged implementation ($swift-craft), and zero-footprint semantic style memory ($swift-learn) across SwiftUI, UIKit hybrid, BDUI, and iOS 15–27.",
   "license": "MIT",
   "engines": {
-    "node": ">=22.6.0"
+    "node": "^22.18.0 || >=24.0.0"
   },
   "scripts": {
     "build": "node scripts/build.ts",

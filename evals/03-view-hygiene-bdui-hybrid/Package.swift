@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "HybridAppEval03",
+    name: "Storefront",
     platforms: [
         .iOS(.v15)
     ],

@@ -1,5 +1,5 @@
 diff --git a/Modules/BDUI/Core/BDUIContainer.swift b/Modules/BDUI/Core/BDUIContainer.swift
-index 2222222..3333333 100644
+index 33668a4..a37175d 100644
 --- a/Modules/BDUI/Core/BDUIContainer.swift
 +++ b/Modules/BDUI/Core/BDUIContainer.swift
 @@ -1,19 +1,24 @@
@@ -32,10 +32,10 @@ index 2222222..3333333 100644
          .background(Color(.systemGroupedBackground))
 diff --git a/Modules/Features/Profile/LoyaltyBadgeFormatterProtocol.swift b/Modules/Features/Profile/LoyaltyBadgeFormatterProtocol.swift
 new file mode 100644
-index 0000000..4444444
+index 0000000..a04dc48
 --- /dev/null
 +++ b/Modules/Features/Profile/LoyaltyBadgeFormatterProtocol.swift
-@@ -0,0 +1,18 @@
+@@ -0,0 +1,17 @@
 +import Foundation
 +
 +protocol LoyaltyBadgeFormatting {
@@ -55,10 +55,10 @@ index 0000000..4444444
 +}
 diff --git a/Modules/Features/Profile/ProfileBonusButton.swift b/Modules/Features/Profile/ProfileBonusButton.swift
 new file mode 100644
-index 0000000..5555555
+index 0000000..3438be9
 --- /dev/null
 +++ b/Modules/Features/Profile/ProfileBonusButton.swift
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,26 @@
 +import SwiftUI
 +
 +struct ProfileBonusButton: View {
@@ -86,11 +86,10 @@ index 0000000..5555555
 +    }
 +}
 diff --git a/Modules/Features/Profile/ProfileScreenView.swift b/Modules/Features/Profile/ProfileScreenView.swift
-index 6666666..7777777 100644
+index 841fcc9..cbc07e6 100644
 --- a/Modules/Features/Profile/ProfileScreenView.swift
 +++ b/Modules/Features/Profile/ProfileScreenView.swift
-@@ -1,11 +1,22 @@
- import BDUICore
+@@ -2,11 +2,21 @@ import BDUICore
  import SwiftUI
  
  public struct ProfileScreenView: View {

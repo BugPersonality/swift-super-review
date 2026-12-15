@@ -9,30 +9,9 @@
 - **Sole opt-in exception:** `$swift-profile-init --in-repo` may write a team-shared `.super-review/profile.md` inside the work repo only when explicitly requested and approved by the user.
 - **Zero-config fallback:** If no memory directory exists, review and craft skills operate cleanly from manifests, linters, and local sibling files.
 
-## 2. Worktree-Safe List-First Resolution (Unified Read/Write Precedence)
+## 2. Exact Project Identity & Migration
 
-Derive the canonical repo identity from `git rev-parse --git-common-dir` (stable across `git worktree` checkouts; falls back to `pwd -P` outside git), list existing folders first, and apply **identical precedence on read and write** to prevent split-brain:
-
-```bash
-COMMON_DIR="$(git rev-parse --git-common-dir 2>/dev/null || true)"
-if [ -n "$COMMON_DIR" ]; then
-  CANONICAL="$(cd "$COMMON_DIR" && pwd -P)"
-  RAW_NAME="$(basename "$(dirname "$CANONICAL")")"
-  [ "$(basename "$CANONICAL")" != ".git" ] && RAW_NAME="$(basename "$CANONICAL" .git)"
-else
-  CANONICAL="$(pwd -P)"
-  RAW_NAME="$(basename "$CANONICAL")"
-fi
-BASE="$(printf '%s' "$RAW_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
-BASE="${BASE:-swift-project}"
-HASH6="$(printf '%s' "$CANONICAL" | (shasum -a 256 2>/dev/null || sha256sum) | cut -c1-6)"
-ls -d "$HOME/.codex/swift-craft/${BASE}"* 2>/dev/null || ls "$HOME/.codex/swift-craft" 2>/dev/null
-```
-
-Unified resolution rules (identical for read and write):
-1. **0 matches:** on read return `none (zero-config)`; on write create canonical `~/.codex/swift-craft/<BASE>-<HASH6>/`.
-2. **1 unambiguous match** (`<BASE>-<HASH6>` or `<BASE>` whose `profile.md` does not declare a conflicting repo): read and update that directory in place.
-3. **2+ matches** (e.g., both `<BASE>` and `<BASE>-<HASH6>` exist): prefer `~/.codex/swift-craft/<BASE>-<HASH6>/` first if present, else the unambiguous `<BASE>`. Warn the user about the duplicate directory and offer to consolidate it during `$swift-learn compact` or `$swift-learn rebuild`.
+Follow [Phase 0 §0.3](phase0-profile.md) for identical precedence on read and write. Only `<BASE>-<HASH6>` is eligible, even if a single different directory exists. A changed hash or legacy `<BASE>` requires explicit binding before import. Never infer a move from a similar name. In `$swift-learn rebuild` preview a merge into the exact target, preserve existing rules and provenance, resolve conflicts explicitly and leave the old directory intact. Recheck the target after approval.
 
 ## 3. Backward-Compatible 5-File Schema
 
@@ -43,14 +22,14 @@ Preserve these exact filenames so existing project memory migrates cleanly in pl
 ├── profile.md           # iOS target lock, toolchain, concurrency states, zones, shared_ui_roots, linters
 ├── exemplars.md         # Live repo paths to Golden Exemplars + brief rationale (never paste full source)
 ├── taste-rules.md       # Semantic rules under the 9 canonical tags
-├── components-index.md  # 1-line-per-component catalog of DesignSystem / SharedUI / BDUI/Core
+├── components-index.md  # Reusable symbols and verified capabilities by module
 └── gotchas.md           # Optional: concise non-inferable project/MR traps
 ```
 
-- **`profile.md`:** `ios_min` Hard Target Lock, `xcode_min`, `swift_language_mode`, 3-state concurrency flags (`SWIFT_STRICT_CONCURRENCY`, `SWIFT_APPROACHABLE_CONCURRENCY`, `SWIFT_DEFAULT_ACTOR_ISOLATION`), build systems, dependency checkout roots, module zones (`bdui`, `native-swiftui`, `uikit-hybrid`), `shared_ui_roots`, `blast_radius_watch`, linters, stack, and documented exceptions.
-- **`exemplars.md`:** Live relative repo paths + zone/tags + brief rationale explaining what makes the file golden. Verify paths exist before citing; prune dead paths in `compact`/`rebuild`.
-- **`components-index.md`:** One line per reusable component in `shared_ui_roots`: ``- `ComponentName` — `relative/path/ComponentName.swift` — purpose, variants, key params.``
-- **`gotchas.md`:** Short ledger of non-inferable project/MR traps (semantic `Scope` + trap + minimal rule + optional `source: MR #...`). Never dump generic repo summaries here.
+- **`profile.md`:** `ios_min` Hard Target Lock, `build_sdk`, `swift_compiler`, `xcode_min`, `swift_language_mode`, 3-state concurrency flags (`SWIFT_STRICT_CONCURRENCY`, `SWIFT_APPROACHABLE_CONCURRENCY`, `SWIFT_DEFAULT_ACTOR_ISOLATION`), build systems, dependency checkout roots, module zones (`bdui`, `native-swiftui`, `uikit-hybrid`), `shared_ui_roots`, `blast_radius_watch`, linters, stack, and documented exceptions.
+- **`exemplars.md`:** Live relative path, zone/tags, code role and the specific convention worth copying (e.g. how a widget passes an action to its owner). Note material exceptions. Verify paths before citing. An example demonstrates a pattern, never a blanket mandate.
+- **`components-index.md`:** One line per verified reusable symbol, including module-local helpers. Record symbol, relative declaration path, capability, usable scope and relevant variants or constraints. Verify the declaration and a real call site when available. Distinguish shared mapping from rendering. Keep the index a search aid, not a second API specification.
+- **`gotchas.md`:** Keep each non-inferable trap short. Include semantic `Scope`, positive `Rule` with the failure it prevents, explicit `Boundary`, date and any MR source. Preserve existing short entries until a confirmed update.
 
 ## 4. `taste-rules.md`: Canonical Tags & Abstract Semantic Schema
 
@@ -85,8 +64,8 @@ Learning must keep generated code simpler and closer to real MR expectations:
 ## 6. Policy Precedence
 
 1. **Level 1 — Hard Target Lock & Platform Safety ([version-gates.md](version-gates.md)):** `ios_min`, compiler concurrency flags, and the iOS Exit Tests ban. Never overridden by memory or exemplars.
-2. **Level 2 — Verified Project & Personal Policy:** `~/.codex/swift-craft/<project-slug>/{profile.md,taste-rules.md,exemplars.md,components-index.md,gotchas.md}`, optional `.super-review/profile.md`, repo docs (`AGENTS.md`, `ARCHITECTURE.md`), and active linters/formatters. Generic proto `int32`/`Int` fields never override DesignSystem token rules.
-3. **Level 3 — Local Sibling Evidence:** recent sibling `.swift` files in the touched module/package.
+2. **Level 2 — Verified Project & Personal Policy:** `~/.codex/swift-craft/<project-slug>/{profile.md,taste-rules.md,gotchas.md}`, optional `.super-review/profile.md`, repo docs (`AGENTS.md`, `ARCHITECTURE.md`), and active linters/formatters. Generic proto `int32`/`Int` fields never override DesignSystem token rules.
+3. **Level 3 — Local Sibling Evidence:** verified exemplars and current siblings in the same role and module. An index entry alone proves neither applicability nor availability.
 
 ## 7. Skill Write-Authority Boundaries
 

@@ -59,8 +59,6 @@ public struct LoyaltyOfferWidgetMapper {
         )
     }
 
-    // Reimplements ActionButtonMapper locally because LoyaltyOfferWidgetView uses a custom capsule renderer
-    // instead of ActionButtonCardView.
     private func mapLocalButton(_ dto: ActionButtonDTO?) -> LoyaltyOfferButtonState? {
         guard let dto else { return nil }
         let title = dto.title.trimmingCharacters(in: .whitespacesAndNewlines)

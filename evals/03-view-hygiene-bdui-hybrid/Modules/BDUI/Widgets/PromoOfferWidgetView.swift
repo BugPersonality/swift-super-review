@@ -9,7 +9,6 @@ public struct PromoOfferWidgetModel: Identifiable, Equatable {
     public let actionId: String
 }
 
-// PR: leaks screen-specific branching and pricing calculation into a pure BDUI widget renderer.
 public struct PromoOfferWidgetView: View {
     private let model: PromoOfferWidgetModel
     private let onAction: (String) -> Void

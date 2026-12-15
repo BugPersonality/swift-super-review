@@ -19,7 +19,7 @@ Find runtime defects at SwiftUI↔UIKit boundaries (`UIViewRepresentable`, `UIVi
 
 - **Off-main-actor UIKit mutations:** Touching `UIView`, `UIViewController`, `UIApplication`, or `reloadData()` off `@MainActor`.
 - **Strong delegates & invalid transitions:** Non-`weak` class-bound `delegate` references; calling `present(...)` when `presentedViewController != nil`; `popToViewController` with a controller absent from `navigationController.viewControllers` (`NSInvalidArgumentException`).
-- **`[iOS 27+]` Mandatory `UISceneDelegate` (per [version gates](../shared/version-gates.md)):** Flag `UIApplicationDelegate`-only window setup without `UISceneDelegate` on targets requiring iOS 27+.
+- Audit the app's actual scene lifecycle using [version gates](../shared/version-gates.md), including apps with older deployment targets.
 
 ## 4. Non-Defects (Skip)
 

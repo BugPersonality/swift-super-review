@@ -18,7 +18,5 @@ Apply to every module classified as `uikit-hybrid` in the Phase 0 `Zone Map` (pu
 
 - Verify single ownership of push/pop/present/dismiss across UIKit Coordinators/Routers and SwiftUI sheets/navigation; flag double-dismiss races, `present` on an already-presenting VC, and missing `[weak self]` in navigation callbacks.
 - All `UIView`, `UIViewController`, `CALayer`, and `UIApplication` mutations must execute on `@MainActor`.
-- **`[iOS 27+]` ONLY (per [version gates](../shared/version-gates.md)):**
-  - Flag legacy `UIApplicationDelegate`-only window lifecycle without `UISceneDelegate`.
-  - Flag `UIScreen.main.bounds` and hardcoded portrait widths that break resizable iPhone windows / mirroring.
-  - On `ios_min < 27`, do not enforce iOS 27-only scene or resize gates unless repo docs opt in.
+- Audit the app's actual scene lifecycle using [version gates](../shared/version-gates.md), including apps with older deployment targets.
+- Trace screen-based sizing in split views, rotated or resized windows to a specific clipped element or unreachable action.

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { lstat, mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, readlink, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -89,9 +89,18 @@ function assertNoBadSwiftComments(content: string, label: string, requireAtLeast
   }
 }
 
-test("real repo passes buildPlugin and validatePlugin with 0 errors and selective SKILL_SHARED_MAP sync", async () => {
+async function buildCopy(t: TestContext) {
+  const dir = await mkdtemp(join(tmpdir(), "plugin-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  for (const path of ["package.json", "skills", "shared", ".agents", ".codex-plugin"]) {
+    await cp(join(ROOT, path), join(dir, path), { recursive: true });
+  }
+  return dir;
+}
+
+test("real repo validates before build and matches selective SKILL_SHARED_MAP sync", async t => {
   const pkg = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8")) as { version: string };
-  const buildResult = await buildPlugin(ROOT);
+  const buildResult = await buildPlugin(await buildCopy(t));
   assert.equal(buildResult.version, pkg.version);
   assert.deepEqual(buildResult.skillsUpdated, EXPECTED_SKILLS);
   assert.deepEqual(buildResult.sharedFiles, EXPECTED_SHARED_FILES);
@@ -129,10 +138,10 @@ test("real repo passes buildPlugin and validatePlugin with 0 errors and selectiv
   }
 });
 
-test("CLI entrypoints scripts/build.ts and scripts/validate.ts exit 0 on real repo", async () => {
+test("CLI entrypoints build a temporary copy and validate the unmodified repo", async t => {
   const pkg = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8")) as { version: string };
 
-  const buildRun = await execFileAsync(process.execPath, [join(ROOT, "scripts", "build.ts")], {
+  const buildRun = await execFileAsync(process.execPath, [join(ROOT, "scripts", "build.ts"), "--root", await buildCopy(t)], {
     cwd: ROOT,
   });
   assert.match(
@@ -270,6 +279,14 @@ test("shared instruction contracts enforce model inheritance, Russian output, ad
 
   const gates = await readFile(join(ROOT, "shared", "version-gates.md"), "utf8");
   assert.match(gates, /Strict iOS 15–16 Lock/i);
+  assert.match(gates, /onGeometryChange.*\(T\) -> Void.*iOS 18\+.*iOS 16\+/);
+  assert.match(gates, /onGeometryChange.*\(T, T\) -> Void.*iOS 18\+.*iOS 18\+/);
+  assert.match(gates, /onScrollGeometryChange.*\(T, T\) -> Void.*iOS 18\+.*iOS 18\+/);
+  assert.match(gates, /clipShape.*RoundedRectangle.*iOS 13\+/);
+  assert.match(gates, /iOS 27\+ SDK.*launched on iOS 27\+.*older deployment/);
+  const lens = await readFile(join(ROOT, "skills/swift-review/references/lenses/view-hygiene-and-style.md"), "utf8");
+  assert.match(lens, /VoiceOver/);
+  assert.match(lens, /Dynamic Type and adaptive layout/);
   assert.match(gates, /@Observable/);
   assert.match(gates, /ScrollPosition/);
   assert.match(gates, /Liquid Glass/);
@@ -290,7 +307,8 @@ test("shared instruction contracts enforce model inheritance, Russian output, ad
   assert.match(phase0, /active_rules_inline/);
   assert.match(phase0, /local_memory_path/);
   assert.match(phase0, /auto_verify_tools/);
-  assert.match(phase0, /List-First/i);
+  assert.match(phase0, /build_sdk/);
+  assert.match(phase0, /swift_compiler/);
   assert.match(phase0, /git-common-dir/);
 
   for (const sharedFile of EXPECTED_SHARED_FILES) {
@@ -304,12 +322,9 @@ test("shared instruction contracts enforce model inheritance, Russian output, ad
   }
 });
 
-test("memory contracts enforce List-First git-common-dir discovery, unified read/write precedence, semantic schema, and zero-footprint rules", async () => {
+test("memory contracts share exact git-common-dir discovery, unified read/write precedence, semantic schema, and zero-footprint rules", async () => {
   const readContract = await readFile(join(ROOT, "shared", "memory-read-contract.md"), "utf8");
   assert.match(readContract, /~\/\.codex\/swift-craft\/<project-slug>\//);
-  assert.match(readContract, /ls -d/);
-  assert.match(readContract, /git rev-parse --git-common-dir/);
-  assert.match(readContract, /shasum -a 256|sha256sum|SHA-256/i);
   assert.match(readContract, /<BASE>-<HASH6>/);
   assert.match(readContract, /identical read and write precedence/i);
   assert.match(readContract, /active_rules_inline/);
@@ -318,16 +333,16 @@ test("memory contracts enforce List-First git-common-dir discovery, unified read
   assert.match(readContract, /Batch Inline Learning Footer/i);
   assert.match(readContract, /Из правки → Принцип/);
   assert.match(readContract, /3rd-Widget Test/i);
+  assert.match(readContract, /planned roles before files exist/);
+  assert.match(readContract, /Keep legacy exceptions within their documented scope/);
+  assert.match(readContract, /specific approved exception/);
   assert.match(readContract, /да \/ 1,2 \/ нет/);
 
   const projectMemory = await readFile(join(ROOT, "shared", "project-memory.md"), "utf8");
   assert.match(projectMemory, /~\/\.codex\/swift-craft\/<project-slug>\//);
   assert.match(projectMemory, /Zero-Footprint Guarantee/i);
-  assert.match(projectMemory, /ls -d/);
-  assert.match(projectMemory, /git rev-parse --git-common-dir/);
   assert.match(projectMemory, /identical precedence on read and write|identical for read and write/i);
   assert.match(projectMemory, /<BASE>-<HASH6>/);
-  assert.match(projectMemory, /shasum -a 256|sha256sum|SHA-256/i);
   assert.match(projectMemory, /3rd-Widget Test/i);
   assert.match(projectMemory, /\*\*`?Scope:`?\*\*/);
   assert.match(projectMemory, /\*\*`?Rule:`?\*\*/);
@@ -351,7 +366,12 @@ test("Blind Challenger and Finding Template enforce plausibility, collateral dam
   assert.match(challenger, /Code Trace ≠ Proven Product Requirement/i);
   assert.match(challenger, /Fix Collateral Damage/i);
   assert.match(challenger, /Two-Sided Memory/i);
-  assert.match(challenger, /either the Claim OR the proposed Fix Sketch/i);
+  assert.match(challenger, /Claim and Fix Sketch independently/);
+  assert.match(challenger, /Line 3 evaluates only the fix/);
+  assert.match(challenger, /verified.*evidence.*needs-decision/);
+  const output = await readFile(join(ROOT, "shared/output-contract.md"), "utf8");
+  assert.match(output, /Keep each `stands`.*rejected/);
+  assert.match(output, /Never print rejected advice/);
   assert.match(challenger, /Short-circuit on first decisive `falls`/i);
   assert.match(challenger, /Single-shot immutable dispatch/i);
   assert.match(challenger, /Audited inputs:/);
@@ -367,6 +387,7 @@ test("Blind Challenger and Finding Template enforce plausibility, collateral dam
   assert.match(template, /Audited inputs:/);
   assert.match(template, /dispatch=single-shot/);
   assert.match(template, /Short-Circuit Notation/i);
+  assert.match(template, /Fix Sketch status:.*verified.*rejected.*needs-decision/);
   assert.match(template, /active_rules_inline/);
   assert.match(template, /unverified_sources/);
   for (const verdict of ["`stands`", "`falls`", "`tradeoff`", "`disputed`", "`no verdict`"]) {
@@ -407,11 +428,13 @@ test("$swift-learn enforces 6 lazy modes (including rebuild), author-only git lo
     assert.ok(workflow.includes(mode), `swift-learn/references/workflow.md missing mode ${mode}`);
   }
 
-  assert.match(workflow, /ls -d/);
-  assert.match(workflow, /git rev-parse --git-common-dir/);
+  assert.match(workflow, /<BASE>-<HASH6>.*phase0-profile/);
   assert.match(bootstrap, /git log --author=/);
   assert.match(rebuild, /git log --author=/);
   assert.match(rebuild, /Было → Стало|Из правки → Принцип/);
+  const note = await readFile(join(learnDir, "references/modes/note.md"), "utf8");
+  assert.match(note, /component or exemplar.*symbol\/path.*project memory format/);
+  assert.match(templates, /## 4\. `gotchas\.md`[\s\S]*Scope:.*Rule:.*Boundary:/);
   assert.match(rebuild, /~\/\.codex\/swift-craft\/<project-slug>\//);
 
   assert.match(rubric, /3rd-Widget Test/i);
@@ -440,11 +463,11 @@ test("$swift-profile-init defaults to ~/.codex/swift-craft/ with zero footprint 
   assert.match(skillMd, /--in-repo/);
   assert.match(skillMd, /\.super-review\/profile\.md/);
   assert.match(skillMd, /explicit user approval/i);
+  assert.match(skillMd, /passes `--in-repo` and confirms/);
 
   assert.match(workflow, /~\/\.codex\/swift-craft\/<project-slug>\/profile\.md/);
   assert.match(workflow, /--in-repo/);
-  assert.match(workflow, /ls -d/);
-  assert.match(workflow, /git rev-parse --git-common-dir/);
+  assert.match(workflow, /<BASE>-<HASH6>.*phase0-profile/);
   assert.match(workflow, /zero files or edits in the work repository|untouched unless `--in-repo`/i);
 });
 
@@ -495,6 +518,15 @@ test("$swift-craft enforces thin router, lazy stages, Zero-Code Plan, Hard Spec 
   assert.match(plan, /git_index_status/);
   assert.match(plan, /Data \/ Mapper \/ Model/i);
   assert.match(plan, /Visual Renderer/i);
+  for (const stage of [plan, workflow, scaffold, implement, verify, selfCheck]) {
+    assert.match(stage, /project_patterns/);
+  }
+  assert.match(plan, /second local implementation/);
+  assert.match(plan, /extensions and factories.*components-index/);
+  assert.match(plan, /membership, imports, visibility/);
+  assert.match(implement, /Reopen.*example.*consumer.*Direct/);
+  assert.match(verify, /missed equivalents.*absent from the component index/);
+  assert.match(specGate, /Как принято в модуле/);
   assert.match(plan, /`Staged`/);
   assert.match(plan, /`Direct`/);
 
@@ -504,9 +536,21 @@ test("$swift-craft enforces thin router, lazy stages, Zero-Code Plan, Hard Spec 
   assert.match(specGate, /unverified_sources/);
   assert.match(specGate, /Hard Stop/i);
 
-  // Stage 2: SWIFT_CRAFT_STUB + Gate 2 git status --porcelain + no swiftlint on stubs
+  // Stage 2: SWIFT_CRAFT_STUB + Gate 2 baseline comparison + no swiftlint on stubs
   assert.match(scaffold, /SWIFT_CRAFT_STUB/);
-  assert.match(scaffold, /git status --porcelain/);
+  assert.match(scaffold, /baseline and last checkpoint/);
+  assert.doesNotMatch(scaffold, /Revert or resolve/);
+  assert.match(workflow, /git ls-files --stage -z.*--untracked-files=all.*SHA-256/);
+  assert.match(workflow, /Never roll back unknown changes/);
+  assert.doesNotMatch(workflow + plan + skillMd, /skip-gate/);
+  assert.match(verify, /Stage 3 implementer/);
+  assert.match(verify, /counterexample tried.*met.*failed.*unverified/);
+  assert.match(verify, /Compare reviewed hashes/);
+  assert.match(implement, /Acceptance evidence/);
+  assert.match(implement, /Targeted verification/);
+  assert.match(workflow, /If interrupted/);
+  assert.match(verify, /all of Gate 3.*fresh read-only Stage 4/);
+  assert.match(implement, /only newly introduced violations/);
   assert.match(scaffold, /Do NOT run `swiftlint` on Stage 2 stubs/i);
 
   // Stage 3: Tier 1 Interface Amendments + Tier 2 BLOCKED + Gate 3 Zero-Stub & file-scoped linters + Direct Rework
@@ -542,6 +586,7 @@ test("all 5 review skills unify memory-read-contract, active_rules_inline, post-
     assert.match(workflow, /active_rules_inline/, `${skill} must embed active_rules_inline`);
     assert.match(workflow, /unverified_sources/, `${skill} must track unverified_sources`);
     assert.match(workflow, /git_index_status/, `${skill} must track git_index_status`);
+    assert.match(workflow, /separate Claim verdict and Fix Sketch status/);
     assert.match(workflow, /Audited inputs:/, `${skill} must require Challenger Audited inputs header`);
     assert.match(workflow, /Batch Inline Learning Footer/i, `${skill} must include Batch Inline Learning Footer`);
     assert.match(workflow, /Anti-sycophancy/i, `${skill} must enforce anti-sycophancy root-invariant protection`);
@@ -610,6 +655,7 @@ test("README documents v2.0.0 architecture, all 8 skills, rebuild, staged craft,
   const readme = await readFile(join(ROOT, "README.md"), "utf8");
 
   assert.ok(readme.includes(".codex-plugin/plugin.json"));
+  assert.ok(readme.includes("$swift-super-review:swift-review"));
   assert.ok(readme.includes(".agents/plugins/marketplace.json"));
   assert.ok(readme.includes("Swift Super Review"));
   assert.ok(readme.includes("~/.codex/swift-craft/<project-slug>/"));
@@ -682,7 +728,7 @@ test("FreeHand dual-harness adapter (including sequential craft workers) and scr
   assert.match(fh, /~\/\.freehand\/skills\//);
   assert.match(fh, /~\/\.codex\/swift-craft\/<project-slug>\//);
   assert.match(fh, /freehand -p/);
-  assert.match(fh, /git status --porcelain/);
+  assert.match(fh, /baseline content, index and last checkpoint/);
   assert.match(fh, /NEVER hardcode a model identifier/i);
   assert.match(fh, /without a built-in sandbox/i);
   assert.match(fh, /strictly sequentially.*NO `&`|never in parallel and never with `&`/is);
@@ -707,6 +753,8 @@ test("FreeHand dual-harness adapter (including sequential craft workers) and scr
       }
     }
 
+    const repeated = await execFileAsync("bash", [installScript, "--all"], { cwd: ROOT, env });
+    assert.equal(repeated.stdout.match(/Linked 0 skill/g)?.length, 2);
     const uninstallRes = await execFileAsync("bash", [installScript, "--all", "--uninstall"], { cwd: ROOT, env });
     assert.match(uninstallRes.stdout, /Removed 8 skill symlink\(s\) from .*\/\.codex\/skills/);
     assert.match(uninstallRes.stdout, /Removed 8 skill symlink\(s\) from .*\/\.freehand\/skills/);
@@ -717,7 +765,44 @@ test("FreeHand dual-harness adapter (including sequential craft workers) and scr
         assert.equal(await exists(linkPath), false, `Expected symlink removed at ${linkPath}`);
       }
     }
+    const removedAgain = await execFileAsync("bash", [installScript, "--uninstall"], { env });
+    assert.equal(removedAgain.stdout.match(/Removed 0 skill/g)?.length, 2);
   } finally {
     await rm(tempHome, { recursive: true, force: true });
+  }
+});
+
+test("install and removal preserve files, directories, foreign and dangling links in both hosts", async t => {
+  const HOME = await mkdtemp(join(tmpdir(), "installer-"));
+  t.after(() => rm(HOME, { recursive: true, force: true }));
+  for (const host of [".codex", ".freehand"]) {
+    const dir = join(HOME, host, "skills");
+    const foreign = join(HOME, host, "foreign");
+    await mkdir(foreign, { recursive: true });
+    await symlink(foreign, dir);
+    await execFileAsync("bash", [join(ROOT, "scripts/install.sh"), "--" + host.slice(1)],
+      { env: { ...process.env, HOME } });
+    assert.deepEqual(await readdir(foreign), []);
+    await rm(dir);
+    await mkdir(join(dir, "swift-craft"), { recursive: true });
+    await writeFile(join(dir, "swift-learn"), "local");
+    await symlink("swift-craft", join(dir, "swift-review"));
+    await symlink("missing", join(dir, "swift-tests"));
+    await symlink(join(ROOT, "skills/swift-tests"), join(dir, "swift-design"));
+    const own = join(dir, "swift-perf");
+    await symlink(join(ROOT, "skills/swift-perf"), own);
+    const inode = (await lstat(own)).ino;
+    for (const action of [[], [], ["--uninstall"], ["--uninstall"]]) {
+      const result = await execFileAsync("bash", [join(ROOT, "scripts/install.sh"), "--" + host.slice(1), ...action],
+        { env: { ...process.env, HOME } });
+      assert.equal(result.stderr.match(/Пропущено/g)?.length, 5);
+      assert.deepEqual(await readdir(join(dir, "swift-craft")), []);
+      assert.equal(await readFile(join(dir, "swift-learn"), "utf8"), "local");
+      assert.equal(await readlink(join(dir, "swift-review")), "swift-craft");
+      assert.equal(await readlink(join(dir, "swift-tests")), "missing");
+      assert.equal(await readlink(join(dir, "swift-design")), join(ROOT, "skills/swift-tests"));
+      if (!action.length) assert.equal((await lstat(own)).ino, inode);
+      else await assert.rejects(lstat(own), { code: "ENOENT" });
+    }
   }
 });

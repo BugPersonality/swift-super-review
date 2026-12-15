@@ -1,9 +1,9 @@
 diff --git a/Modules/BDUI/Widgets/PromoOfferWidgetView.swift b/Modules/BDUI/Widgets/PromoOfferWidgetView.swift
 new file mode 100644
-index 0000000..8888888
+index 0000000..c7a7ff8
 --- /dev/null
 +++ b/Modules/BDUI/Widgets/PromoOfferWidgetView.swift
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,38 @@
 +import SwiftUI
 +
 +public struct PromoOfferWidgetModel: Identifiable, Equatable {
@@ -44,10 +44,10 @@ index 0000000..8888888
 +}
 diff --git a/Modules/Features/Orders/OrderDetailsView.swift b/Modules/Features/Orders/OrderDetailsView.swift
 new file mode 100644
-index 0000000..9999999
+index 0000000..042e947
 --- /dev/null
 +++ b/Modules/Features/Orders/OrderDetailsView.swift
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,43 @@
 +import Foundation
 +import SwiftUI
 +

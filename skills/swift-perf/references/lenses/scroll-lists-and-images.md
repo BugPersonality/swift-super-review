@@ -7,7 +7,7 @@ Find scroll hitches, unbounded memory growth leading to Jetsam OOM in feeds, lay
 1. **`LazyVStack` / `LazyVGrid` non-recycling OOM:** Unlike `List` (`UICollectionView`-backed on `[iOS 16+]`) or `UICollectionView`, `LazyVStack` inside `ScrollView` lazily creates rows but **never unloads or recycles** materialized views — memory grows monotonically to Jetsam OOM on long catalogs, chats, or media feeds.
    - **`[iOS 27+]` Migration watch:** Moving long feeds from `List` to `ScrollView` + `LazyVStack` to adopt `.reorderable()` or `.swipeActionsContainer()` re-introduces unbounded memory growth — verify feed size bounds and cell weight.
 2. **Eager `VStack`/`HStack` inside `ScrollView`:** Rendering unbounded dynamic server/BDUI collections in a non-lazy stack materializes all N rows upfront, stalling the first frame and spiking RAM.
-3. **`GeometryReader` + `PreferenceKey` feedback loops:** Reporting cell size/offset upward through `PreferenceKey` into parent `@State` on every scroll frame causes repeated layout passes. Suggest `.onGeometryChange` / `.onScrollGeometryChange` **only** when `ios_min >= 18`; on `[iOS 15–17]`, require change thresholds or equality guards before mutating `@State`.
+3. **`GeometryReader` + `PreferenceKey` feedback loops:** Reporting cell size/offset upward through `PreferenceKey` into parent `@State` on every scroll frame causes repeated layout passes. Check the exact action signature and SDK in [version gates](../shared/version-gates.md). Otherwise guard state writes with a meaningful threshold or equality check.
 4. **Unstable feed IDs:** Computed `UUID()` or shifting indices on pagination force SwiftUI to tear down cells and restart image loads.
 
 ## 2. Image Decoding, Caching & GPU Effects (`[All iOS]`)

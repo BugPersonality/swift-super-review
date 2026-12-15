@@ -12,7 +12,7 @@ Execute [phase0-profile.md](shared/phase0-profile.md) read-only before launching
 2. **Early stop:** If zero `.swift` files are in scope, list excluded files in Russian and stop.
 3. **Build the compact Context Packet:**
    - **Target Lock & Tooling:** `ios_min`, Swift mode/toolchain, concurrency flags, and configured linters/formatters per [version-gates.md](shared/version-gates.md).
-   - **Local Memory (List-First, untruncated):** Resolve `~/.codex/swift-craft/<project-slug>/` per [memory-read-contract.md](shared/memory-read-contract.md) (worktree-safe; `none (zero-config)` fallback when absent). Load `profile.md`, `components-index.md`, matching `exemplars.md` paths, and the **full untruncated text** of `taste-rules.md` / `gotchas.md` entries matched by **semantic `Scope`** (zone + code role), embedding them verbatim as `active_rules_inline`.
+   - **Local Memory (exact identity, untruncated):** Resolve `~/.codex/swift-craft/<project-slug>/` per [memory-read-contract.md](shared/memory-read-contract.md) (worktree-safe; `none (zero-config)` fallback when absent). Load `profile.md`, `components-index.md`, matching `exemplars.md` paths, and the **full untruncated text** of `taste-rules.md` / `gotchas.md` entries matched by **semantic `Scope`** (zone + code role), embedding them verbatim as `active_rules_inline`.
    - **Scope, Zones & Unverified Sources:** Build `Task Scope Contract` from ticket/FFD (or `diff-only`), record inaccessible Figma/external/backend specs in `unverified_sources`, and map touched modules (`bdui`, `native-swiftui` MV/MVVM/TCA/VIPER, `uikit-hybrid`) with precedence (`ios_min` > verified memory & repo docs/linters > closest recent siblings), attaching sibling paths and `Shared UI Roots`.
 
 Keep orchestrator reads lean; pass paths and the Context Packet to readers.
@@ -42,7 +42,7 @@ Give each fresh reader only: pinned revision, diff (including removed lines), fu
 1. Deduplicate overlapping root causes while preserving distinct traces. Complete any partial trace directly from source or drop it before challenging.
 2. For any non-empty candidate set, dispatch **one immutable single-shot** fresh-context Blind Challenger per [challenger-core.md](shared/challenger-core.md) (never trickle follow-up prompts), stripping Reader narrative reasoning and confidence per [finding-template.md](shared/finding-template.md).
 3. Pass structured Candidate Blocks, file pointers, full `Context Packet` (including verbatim `active_rules_inline` and `unverified_sources`), [version-gates.md](shared/version-gates.md), and [memory-read-contract.md](shared/memory-read-contract.md).
-4. Require the mandatory 1-line `Audited inputs:` self-audit header (`candidates=[...]`, `memory_rules_read=[...]`, `specs_read=[...]`, `dispatch=single-shot`). Challenger evaluates all 5 lines (including Fix Collateral Damage, two-sided memory/target-lock verification on both Claim and Fix Sketch, and rejecting alien architecture or linter duplication) and may short-circuit on the first decisive `falls`.
+4. Require the mandatory 1-line `Audited inputs:` self-audit header (`candidates=[...]`, `memory_rules_read=[...]`, `specs_read=[...]`, `dispatch=single-shot`). Require separate Claim verdict and Fix Sketch status. Only a disproven Claim can short-circuit as `falls`. Preserve `stands` with a verified fix, verified replacement or `needs-decision` per [output-contract.md](shared/output-contract.md).
 
 ## 4. Decide, Report & Post-Review Guardrails
 

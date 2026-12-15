@@ -1,13 +1,12 @@
 diff --git a/Sources/Checkout/CheckoutContentView.swift b/Sources/Checkout/CheckoutContentView.swift
 new file mode 100644
-index 0000000..1111111
+index 0000000..5e9b106
 --- /dev/null
 +++ b/Sources/Checkout/CheckoutContentView.swift
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,21 @@
 +import SwiftUI
 +
 +struct CheckoutContentView: View {
-+    // BUG: @ObservedObject creates and drops CheckoutViewModel on every parent body re-evaluation.
 +    @ObservedObject private var viewModel = CheckoutViewModel()
 +
 +    var body: some View {

@@ -21,7 +21,7 @@ FreeHand executes `bash` under local OS user permissions **without a built-in sa
 - **`/swift-craft` (Spec-Gated Sequential Write Workers):**
   1. Remain strictly read-only through Stage 1 Spec Gate approval. Using a dedicated `git worktree` for large refactors is worktree-safe under canonical `git-common-dir` memory resolution.
   2. Run Stage 2 (Scaffold) and Stage 3 (Implement) workers **strictly sequentially in the foreground** — **never in parallel and never with `&`** — restricted to Spec Gate approved paths.
-  3. Verify write boundaries with `git status --porcelain` at Gate 2 and Gate 3. Keep Stage 4 reviewer strictly read-only with zero author rationale, and keep `~/.codex/swift-craft/<project-slug>/` read-only until confirmed Batch Inline Learning Footer approval.
+  3. These are behavioral instructions, not OS-enforced permissions. Compare baseline content, index and last checkpoint at Gates 2 and 3 per the craft workflow. Stop on conflicts without rollback. Return fixes to Stage 3, repeat Gate 3 and obtain a fresh Stage 4 review. Keep Stage 4 reviewer strictly read-only with zero author rationale, and keep `~/.codex/swift-craft/<project-slug>/` read-only until confirmed Batch Inline Learning Footer approval.
 - **User's MCP servers (Phase 0 only):** Call read-only tools on MCP servers configured via `freehand mcp` (never bundle an MCP server or mutate tickets/MRs).
 
 ## 3. Role-Scoped Loading & History Hygiene
@@ -46,9 +46,11 @@ Write each worker's self-contained prompt under a temporary directory cleaned on
 - **Blind Challenger (single-shot immutable call):** pass all stripped candidates + verbatim `Context Packet` in one `freehand -p` invocation (never trickle follow-ups; never pass Reader reasoning).
 - **`/swift-craft` Post-Spec-Gate Workers (strictly sequential — NO `&`):**
   ```bash
-  # Stage 2 (Staged mode only) -> Gate 2 git status --porcelain -> Stage 3 -> Gate 3 -> Stage 4 (read-only)
+  # Stage 2 (Staged mode only) -> Gate 2 baseline comparison -> Stage 3 -> Gate 3 -> Stage 4 (read-only)
   freehand -p - < "$RUN_DIR/stage2-scaffold.prompt.md" > "$RUN_DIR/stage2.out.md" 2> "$RUN_DIR/stage2.err"
+  # Stop here until Gate 2 passes. Run only the active stage command.
   freehand -p - < "$RUN_DIR/stage3-implement.prompt.md" > "$RUN_DIR/stage3.out.md" 2> "$RUN_DIR/stage3.err"
+  # Stop here until Gate 3 passes.
   freehand -p - < "$RUN_DIR/stage4-review.prompt.md"    > "$RUN_DIR/stage4.out.md" 2> "$RUN_DIR/stage4.err"
   ```
 

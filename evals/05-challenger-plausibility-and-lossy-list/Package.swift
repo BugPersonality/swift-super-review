@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "BDUIChallengerEval05",
+    name: "Storefront",
     platforms: [
         .iOS(.v16)
     ],

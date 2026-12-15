@@ -37,48 +37,38 @@ if [ ! -d "$SKILLS_DIR" ]; then
   exit 1
 fi
 
-install_into() {
-  local label="$1"
-  local target_dir="$2"
-  local count=0
-  mkdir -p "$target_dir"
-  for skill_path in "$SKILLS_DIR"/*; do
-    [ -d "$skill_path" ] || continue
-    local name
-    name="$(basename "$skill_path")"
-    ln -sfn "$skill_path" "$target_dir/$name"
-    count=$((count + 1))
+run_target() {
+  local label="$1" target_dir="$2" count=0 skill_path link
+  local parent
+  for parent in "${target_dir%/*}" "$target_dir"; do
+    if [ -L "$parent" ] || { [ -e "$parent" ] && [ ! -d "$parent" ]; }; then
+      printf 'Пропущено (%s). Небезопасный путь установки — %s\n' "$label" "$parent" >&2
+      return 0
+    fi
   done
-  echo "✓ Linked $count skill(s) into $target_dir ($label)"
-}
-
-uninstall_from() {
-  local label="$1"
-  local target_dir="$2"
-  local count=0
-  if [ ! -d "$target_dir" ]; then
-    echo "- Skipped $target_dir ($label: directory does not exist)"
-    return
+  if [ "$ACTION" = install ]; then
+    mkdir -p "$target_dir"
   fi
   for skill_path in "$SKILLS_DIR"/*; do
     [ -d "$skill_path" ] || continue
-    local name
-    name="$(basename "$skill_path")"
-    if [ -L "$target_dir/$name" ]; then
-      rm -f "$target_dir/$name"
-      count=$((count + 1))
+    link="$target_dir/${skill_path##*/}"
+    if [ -L "$link" ] && [ "$link" -ef "$skill_path" ] && [ "$(readlink "$link")" = "$skill_path" ]; then
+      [ "$ACTION" = uninstall ] || continue
+      unlink "$link"
+    elif [ -e "$link" ] || [ -L "$link" ]; then
+      printf 'Пропущено (%s). Чужой файл, каталог или ссылка — %s\n' "$label" "$link" >&2
+      continue
+    elif [ "$ACTION" = install ]; then
+      ln -s "$skill_path" "$link"
+    else
+      continue
     fi
+    count=$((count + 1))
   done
-  echo "✓ Removed $count skill symlink(s) from $target_dir ($label)"
-}
-
-run_target() {
-  local label="$1"
-  local target_dir="$2"
-  if [ "$ACTION" = "install" ]; then
-    install_into "$label" "$target_dir"
+  if [ "$ACTION" = install ]; then
+    echo "✓ Linked $count skill(s) into $target_dir ($label)"
   else
-    uninstall_from "$label" "$target_dir"
+    echo "✓ Removed $count skill symlink(s) from $target_dir ($label)"
   fi
 }
 
@@ -97,5 +87,5 @@ esac
 
 if [ "$ACTION" = "install" ]; then
   echo ""
-  echo "Done. Open a new Codex (\$swift-craft / \$swift-review / \$swift-learn) or FreeHand (/swift-craft / /swift-review / /swift-learn) session."
+  echo "Откройте новый чат в Codex (\$swift-super-review:swift-review) или FreeHand (/swift-craft / /swift-review / /swift-learn)."
 fi

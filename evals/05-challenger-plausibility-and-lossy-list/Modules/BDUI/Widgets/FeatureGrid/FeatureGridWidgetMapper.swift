@@ -47,7 +47,6 @@ public struct FeatureGridWidgetMapper {
             return FeatureTileState(id: tile.id, title: tileTitle, subtitle: tile.subtitle)
         }
 
-        // BUG: All-or-nothing count equality hides the entire grid widget if a single tile item is invalid.
         guard !mappedTiles.isEmpty, mappedTiles.count == dto.tiles.count else {
             return nil
         }

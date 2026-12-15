@@ -14,8 +14,8 @@ All other `swift-super-review` skills still run zero-config without a profile, b
 
 ## Hard Guardrails
 
-- **Default zero-footprint path:** write to `~/.codex/swift-craft/<project-slug>/profile.md`, resolved via List-First discovery + `git-common-dir` `SHA-256` per [project-memory.md](references/shared/project-memory.md). Leave zero files and zero `.gitignore` edits inside the work repository.
-- **Explicit `--in-repo` opt-in:** write `.super-review/profile.md` inside the work repository **only** when the user explicitly passes `--in-repo` or asks to commit a team-shared profile in-repo.
+- **Default zero-footprint path:** write to `~/.codex/swift-craft/<project-slug>/profile.md`, resolved via exact project lookup + `git-common-dir` `SHA-256` per [project-memory.md](references/shared/project-memory.md). Leave zero files and zero `.gitignore` edits inside the work repository.
+- **Explicit `--in-repo` opt-in:** write `.super-review/profile.md` inside the work repository **only** when the user explicitly passes `--in-repo` and confirms the exact draft. Never stage or commit it.
 - **Read-only scanning & approval gate:** never modify application code, build manifests, linter configs, `AGENTS.md`, or `.gitignore`, and never run builds or install dependencies. Preview the full Russian draft (or diff against an existing `profile.md`) and write **only** after explicit user approval (`да / правки / отмена`).
 - **Mandatory Russian user output:** present all drafts, diffs, questions, and dialogue strictly in **Russian** (keeping Swift symbols, file paths, and config keys in English) unless the user explicitly asks for another language.
 

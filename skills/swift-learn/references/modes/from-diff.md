@@ -19,8 +19,8 @@ Read existing `taste-rules.md`, `gotchas.md`, `components-index.md`, and `exempl
 2. **Discard one-off task contracts & noise:** filter out single-ticket requirements, screen-specific copy/constants, typos, and formatting owned by `.swiftlint.yml` / `.swiftformat` / `.swift-format`.
 3. **Generalize `Из правки → Принцип`:** lift remaining reusable decisions into abstract `Scope / Rule / Boundary / Anchor` rules that fire on a 3rd unseen widget or feature in another package with completely different filenames. Keep rules focused on the handful of highest-signal principles rather than fragmenting one decision into many micro-rules.
 4. **Capture secondary wins:**
-   - User replaced custom code with an existing `DesignSystem` / `SharedUI` / `BDUI/Core` type → propose a `components-index.md` entry (and a `[reuse]` rule if systemic, keeping shared Data/Mapper reuse distinct from shared View/Renderer reuse when relevant).
-   - A manually refined file became a clean reference for its zone → optionally propose adding its live path to `exemplars.md`.
+   - User replaced custom code with an existing module helper, mapper, formatter or shared control → verify its declaration and consumer. Propose a `components-index.md` addition or correction only if discovery was missing or stale (and a `[reuse]` rule if systemic, keeping shared Data/Mapper reuse distinct from shared View/Renderer reuse when relevant).
+   - A manually refined file became a clean reference for its zone → propose its live path, role and repeatable pattern in `exemplars.md` when useful.
 
 ## 3. Cross-Tag Coherence, Target Lock & Incremental Patching
 

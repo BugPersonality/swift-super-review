@@ -14,7 +14,7 @@ Open every review with a compact **Контекст ревью** block:
 ```markdown
 ## Контекст ревью
 - **Цель / Scope:** `<PR / ветка / локальный diff>` · **Задача:** `<MCP ticket / FFD / diff-only>`
-- **Project Profile:** `ios_min: <X.Y>` · `Swift <mode>` · `Strict: <level>` · `Approachable: <state>` · `DefaultIsolation: <state>`
+- **Project Profile:** `ios_min: <X.Y>` · `SDK <build_sdk>` · `Swift <compiler> / <mode>` · `Strict: <level>` · `Approachable: <state>` · `DefaultIsolation: <state>`
 - **Локальная память:** `<~/.codex/swift-craft/<slug>/ · активные правила: <tags/count> | не найдена (zero-config)>`
 - **Затронутые зоны:** `<path -> bdui | native-swiftui | uikit-hybrid>`
 - **Покрытие:** `<N/N файлов прочитано>`, линзы: `<list + явное раскрытие группировки, если линзы объединялись>`, Challenger: `<blind independent | single-agent fallback>`, отфильтровано Challenger-ом: `<K>`
@@ -63,12 +63,14 @@ Use `— не обнаружено` for empty checked sections so coverage stays
 ```markdown
 #### [<ID>] <Короткий заголовок сути проблемы>
 - **Где:** `path/to/File.swift:L42-L58` (`SymbolName`)
-- **Доказательство (proof-by-trace):** короткая трассировка с цитатой ключевых строк / пути существующего компонента / правила памяти или соседа.
+- **Доказательство (proof-by-trace):** короткая трассировка с цитатой ключевых строк. Для переиспользования укажите путь и проверенную сигнатуру API, для правил модуля — правило или примеры из соседних файлов.
 - **Риск / почему важно:** наблюдаемый эффект для пользователя, памяти, других экранов или сопровождения.
-- **Минимальное исправление (строго под `ios_min: <X.Y>`):** точечное действие + при необходимости короткий позитивный Swift-сниппет.
+- **Минимальное исправление (строго под `ios_min: <X.Y>`):** проверенное действие или `needs-decision` с конкретным вопросом.
 ```
 
 ## Delivery & Post-Review Guardrails
+
+Route by Claim verdict alone in every review skill. Keep each `stands` in Sections 1–3 even with a rejected or missing fix. Recheck the original `verified` fix or a separately verified replacement against the trace, callers, valid data, policy, SDK and target. If neither passes, print only `needs-decision` and the precise repair question in that same finding. Never print rejected advice or count it as a filtered claim. Uncertain claims stay in Section 4 without prescriptive fixes.
 
 1. **Zero-Invention Snippets:** Every Swift snippet must obey `ios_min` ([version-gates.md](version-gates.md)), local module architecture, and `active_rules_inline` (no APIs above `ios_min`, no `// ❌` lines inside fenced Swift blocks).
 2. **Evidence-Only Delivery:** Never include `falls` items in Sections 1–4; report only the aggregate filtered count unless the user asks to inspect rejected candidates.

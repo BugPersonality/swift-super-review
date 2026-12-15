@@ -27,7 +27,7 @@ If asked for usage help, explain concisely in Russian and stop; if no target is 
 
 Load **only** the active host harness — [Codex harness](references/shared/codex-harness.md) in Codex CLI/App OR [FreeHand harness](references/shared/freehand-harness.md) in FreeHand (never both) — inheriting the session model and reasoning effort unless explicitly overridden. Follow [the workflow](references/workflow.md):
 
-1. Run [Phase 0 profiling](references/shared/phase0-profile.md) with [memory read contract](references/shared/memory-read-contract.md) (List-First discovery + verbatim `active_rules_inline`) and [version gates](references/shared/version-gates.md).
+1. Run [Phase 0 profiling](references/shared/phase0-profile.md) with [memory read contract](references/shared/memory-read-contract.md) (exact project lookup + verbatim `active_rules_inline`) and [version gates](references/shared/version-gates.md).
 2. Dispatch fresh-context design readers using [finding template](references/shared/finding-template.md).
 3. Run a single-shot fresh-context blind challenge via [challenger core](references/shared/challenger-core.md) on every non-empty candidate set.
 4. Verify surviving traces in source and deliver the calibrated Russian report per [output contract](references/shared/output-contract.md).

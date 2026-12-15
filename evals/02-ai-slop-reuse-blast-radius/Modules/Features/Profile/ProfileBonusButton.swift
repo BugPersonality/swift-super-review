@@ -1,6 +1,5 @@
 import SwiftUI
 
-// AI SLOP / REINVENTED COMPONENT: duplicates Modules/DesignSystem/DSButton.swift (.primary)
 struct ProfileBonusButton: View {
     let title: String
     let isLoading: Bool

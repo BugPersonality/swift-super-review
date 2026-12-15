@@ -18,8 +18,8 @@ This plugin runs natively in **OpenAI Codex CLI** (`codex` / `codex exec`) and *
   - Keep `~/.codex/swift-craft/<project-slug>/` read-only during review; confirmed-only Batch Inline Learning Footer updates write there **only after** explicit user approval (see [memory-read-contract.md](memory-read-contract.md)).
 - **`$swift-craft` (Spec-Gated Staged Implementation):**
   - Strictly **read-only** through Stage 1 Spec Gate approval.
-  - Post-Spec-Gate write subagents for Stage 2 (Scaffold) and Stage 3 (Implement) run **strictly sequentially** (never in parallel), restricted to Spec Gate approved code paths and verified via `git status --porcelain` at Gate 2 and Gate 3.
-  - Stage 4 reviewer is always **strictly read-only** and receives zero author rationale.
+  - Post-Spec-Gate write subagents for Stage 2 (Scaffold) and Stage 3 (Implement) run **strictly sequentially** (never in parallel), restricted to Spec Gate approved code paths and verified against baseline content, index and last checkpoint per the craft workflow at Gate 2 and Gate 3.
+  - Stage 4 reviewer is always **strictly read-only** and receives zero author rationale. Route corrections to Stage 3, repeat Gate 3 and review the new revision afresh.
   - Never write memory/config files inside the work repo; `~/.codex/swift-craft/<project-slug>/` stays read-only until confirmed Batch Inline Learning Footer approval.
 - **User's pre-configured MCP tools (Phase 0 only):**
   - The Orchestrator may call **read-only** tools on the user's already-configured Codex MCP servers during Phase 0 to build the `Task Scope Contract`. Children receive the distilled `Context Packet` and never need MCP access.

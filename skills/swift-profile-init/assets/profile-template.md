@@ -14,6 +14,8 @@ Starter template for `$swift-profile-init` (and missing `profile.md` during `$sw
 - `repo_basename`: "<repo-basename>"
 
 ## Target & Toolchain (Hard Target Lock)
+- `build_sdk`: "unknown"
+- `swift_compiler`: "unknown"
 - `ios_min`: "16.0" # Source: <manifest path>
 - `xcode_min`: "16.x" # or unknown
 - `swift_language_mode`: "5.10" # 5 | 5.10 | 6
