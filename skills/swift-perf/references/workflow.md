@@ -2,7 +2,7 @@
 
 Orchestrator playbook. Load **only** the active host harness — [codex-harness.md](shared/codex-harness.md) in Codex CLI/App OR [freehand-harness.md](shared/freehand-harness.md) in FreeHand (never both) — inheriting the session model and reasoning effort unless explicitly overridden. Load each phase's shared reference only when that phase runs.
 
-Strip caller-supplied performance guesses or severity hints before briefing readers; preserve only target scope, optional ticket/FFD/spec, language override (default: **Russian**), and explicit model/concurrency overrides.
+Keep the target scope, optional ticket/FFD/spec, output language (default **Russian**) and explicit model/concurrency overrides. Pass relevant workload details, profiles and measurements with their provenance. Strip caller-supplied diagnoses and severity hints before briefing readers.
 
 ## 1. Phase 0 — Context, Memory & Git Index Check
 
@@ -24,7 +24,7 @@ Activate every lens whose signals appear in the diff. Record skipped lenses and 
 | Lens | Focus | Activate When |
 | --- | --- | --- |
 | [swiftui-invalidation](lenses/swiftui-invalidation.md) | `body` invalidation cascades, broad `ObservableObject`/`@Observable` fan-out, high-frequency `@Environment`, heavy `View.init`/`body`, `AnyView`, Liquid Glass overdraw `[iOS 26+]` | Any SwiftUI `View`, BDUI renderer, ViewModel/Store, animation, or timer |
-| [scroll-lists-and-images](lenses/scroll-lists-and-images.md) | `LazyVStack`/`LazyVGrid` OOM vs `List`, `GeometryReader` layout loops, main-thread image decoding, `AsyncImage` limits, heavy feed cells | `ScrollView`, `List`, `LazyVStack`/`LazyVGrid`, `UICollectionView`/`UITableView`, `UIImage`/`Image`/`AsyncImage` |
+| [scroll-lists-and-images](lenses/scroll-lists-and-images.md) | Row retention, layout feedback, image loading and decoding, heavy feed cells | `ScrollView`, `List`, `LazyVStack`/`LazyVGrid`, `UICollectionView`/`UITableView`, `UIImage`/`Image`/`AsyncImage` |
 | [main-thread-and-concurrency](lenses/main-thread-and-concurrency.md) | `@MainActor` CPU/IO stalls, `SE-0461` `nonisolated async` without `@concurrent` `[Swift 6.2+]`, priority inversion, uncancelled task storms | `async`/`await`, `@MainActor`, `Task`, Combine, text/search input, networking/file I/O |
 | [persistence-and-decoding](lenses/persistence-and-decoding.md) | `@ModelActor` main-actor trap, `save()` in loops, unbounded queries / N+1 faulting, GRDB batching, `@MainActor` BDUI/JSON decoding & double decode | `SwiftData`, `CoreData`, `GRDB`/`SQLite`, `JSONDecoder`, BDUI mappers, caches |
 

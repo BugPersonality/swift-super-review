@@ -4,6 +4,8 @@ Compact Markdown contract for all Reader → Orchestrator → Challenger handoff
 
 ## 1. Reader Output Format
 
+Treat lens examples as leads. Start from a reachable caller, external boundary or applicable project rule and trace what changes. Discard guesses based only on a pattern name, imagined scale or a preferred design. If a concrete trace hinges on a missing fact, identify exactly what would settle it.
+
 ### Task Header (once per Reader)
 
 ```markdown
@@ -25,7 +27,7 @@ Repeat for each candidate (`C-<lens>-<n>`):
 1. **Anchor:** `<relative/path/File.swift:Lstart-Lend>` · `<Type.symbol>` · Zone: `<bdui|native-swiftui|uikit-hybrid|shared-core|tests>` · Category: `<blocker|ai-slop-reuse|view-hygiene|perf|tests>`
 2. **Claim:** One falsifiable sentence naming what is wrong, what invariant/contract/rule/sibling pattern breaks, and which lens applies.
 3. **Evidence Trace:** Concrete code trace (`A -> B -> C`) with verbatim quotes and exact paths to cited `shared_ui_roots` components, callers, active rules from `active_rules_inline` ([memory-read-contract.md](memory-read-contract.md)), or sibling files. Explicitly flag any step relying on an external/unverified payload.
-4. **Impact:** Observable failure, collateral blast radius, performance/memory cost, or Deletion Test result.
+4. **Impact:** Observable failure, affected consumers, policy violation or Deletion Test result. For performance, separate work proven by source at the actual workload from effects measured on a device. Cite the measurement for any claimed timing, frame loss or memory pressure.
 5. **Fix Sketch:** Minimal, proportional fix strictly obeying `ios_min` ([version-gates.md](version-gates.md)) and `active_rules_inline` (no APIs above `ios_min`, no `// ❌` Swift blocks), or `needs-decision: <exact question>`.
 ```
 

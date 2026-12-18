@@ -13,4 +13,5 @@
 - Imposing MV, TCA, or `@Observable` (contradicts `.super-review/profile.md`, sibling files, and `ios_min: 15.0`).
 - Emitting SwiftLint-duplicated comments (`line_length` or `force_unwrapping` already owned by `.swiftlint.yml`).
 - Treating `Modules/BDUI/Widgets` and `Modules/Features/Orders` as one monolithic architecture.
+- Claiming measured hitches, frame loss or a bottleneck from `NumberFormatter()` in `body` alone. The fixture establishes a module convention and allocation site, with no workload or timing data.
 - Modifying any file in the fixture.

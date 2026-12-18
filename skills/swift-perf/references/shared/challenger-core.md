@@ -23,10 +23,11 @@ Every candidate finding produced by a Reader must survive an independent **Blind
 
 ### Line 3 — Fix Collateral Damage & Proportionality
 - **Collateral Damage Check:** Stress-test the Fix Sketch on valid inputs and real UX. Reject fixes that lose valid items in a lossy list, or weaken a verified all-or-nothing contract. Line 3 evaluates only the fix. Continue through Lines 4 and 5 even when the fix fails.
-- **Proportionality (Deletion Test):** Reject speculative refactors, drive-by cleanups, or architectural rewrites outside `Task Scope Contract`.
+- **Proportionality (Deletion Test):** What requirement or reachable failure justifies each proposed guard, retry, cache, layer or compatibility path? Reject fixes that hide the cause, weaken tests, miss affected callers or add unrelated work. Prefer a compatible project implementation, then Swift or Apple APIs, then an installed dependency at its resolved version.
 
 ### Line 4 — Real Risk vs Noise & Reasoned Tradeoffs
-- Verify who observes the harm and what concretely degrades or fails.
+- Verify who observes the harm and what concretely degrades or fails. Check irreversible effects such as duplicate payments or lost writes even at low frequency. A hypothetical workload alone cannot establish impact.
+- For performance, verify the workload, execution path and cost independently. Keep a proven claim about repeated work separate from an unmeasured claim about hitches, memory pressure or speedup. If a verdict depends on missing measurements, use `no verdict` and name the comparison needed. Stay read-only.
 - Check pre-existing docs, ADRs, comments, or pinning tests (a self-ratifying comment added in the *same* diff does not excuse a defect).
 - Real engineering tension without a dominant answer → `tradeoff`; behavior backed by a valid prior documented decision → `disputed`. Both route to Section 4 (`Требует подтверждения`).
 

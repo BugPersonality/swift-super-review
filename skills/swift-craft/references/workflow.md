@@ -24,6 +24,10 @@ Thin stage router for adaptive clean nested sessions.
 
 Pass Stage 1 `project_patterns` in the Context Packet, including Direct, fallback and rework. At the start of each write stage reopen the relevant live examples, callers and declarations. Verify the actual target and contract against the packet. Refresh changed evidence and re-match learned rules when scope or role changes. If this affects approved scope, a protected file or a material design choice, stop and update the gate. Never silently replace a planned dependency with a local copy.
 
+## Corrections across fresh sessions
+
+The orchestrator tracks failed fixes for the same issue across workers, gates and rework. After two failed fixes, pause edits. Before a third, test the causal assumption against the live caller, a diagnostic or an authorized reproducer. Pass the resulting evidence to the next writer. If the cause remains unverified, report the missing check and the incomplete result. Keep all gates intact.
+
 ## Write Boundary (after Gate 1, both topologies and every rework)
 
 1. Before the first write, capture an immutable baseline in the orchestrator's private context. For large inputs use a private temporary directory outside the work tree and project memory, then clean it up. Record HEAD (or unborn), `git ls-files --stage -z`, staged and unstaged binary diffs (`git diff --cached --binary`, `git diff --binary`), and `git status --porcelain=v1 -z --untracked-files=all` from the root. Preserve original bytes and SHA-256, mode, type, link target or absence for each dirty, untracked and approved path. Enumerate files inside new directories individually. Use raw, untruncated output. Stop if the snapshot is incomplete or there are unresolved merges.
@@ -35,4 +39,4 @@ Pass Stage 1 `project_patterns` in the Context Packet, including Direct, fallbac
 ## Done When
 
 - Only the active stage file and active host harness were loaded for each phase.
-- No code was written before Gate 1 approval, and every subsequent gate passed before Step 5 handoff.
+- When Stage 1 proves the request is already satisfied, finish with that evidence. Otherwise require Gate 1 approval before writing and all subsequent gates before Step 5 handoff.

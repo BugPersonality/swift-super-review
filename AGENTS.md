@@ -1,5 +1,16 @@
 # AGENTS.md — `swift-super-review`
 
+## Engineering judgment
+
+Apply these [grounded-agents](https://github.com/Dankosik/grounded-agents/blob/main/AGENTS.md) principles within the plugin boundaries below.
+
+- Start with a real task, caller, or trust boundary. Challenge proposed diagnoses, including your own, against the current source. If the behavior already meets the contract, explain why and leave it alone.
+- For each new or retained rule, guard, fallback, or abstraction in scope, identify what breaks without it. Preserve safeguards for real risks, especially irreversible effects. Measure before optimizing and avoid assuming future scale or compatibility obligations.
+- Fix the cause across affected callers, contracts, and tests. Remove superseded paths within scope. Reuse project code, then platform facilities, then installed dependencies at verified versions.
+- After two failed fixes for the same issue, test the underlying assumption directly before trying a third. Verify observable results without weakening gates. Distinguish a valid plugin package from observed agent behavior and name any verification gaps.
+
+## Plugin boundaries
+
 `swift-super-review` is a zero-runtime, Swift-only plugin for `Codex CLI`, `Codex App`, and `Microsoft FreeHand` with 8 skills across three write-authority tiers:
 - **Read-only review skills** (`$swift-review`, `$swift-defects`, `$swift-design`, `$swift-perf`, `$swift-tests`): strictly read-only in the work repository; `~/.codex/swift-craft/<project-slug>/` stays read-only during review and accepts confirmed-only Batch Inline Learning Footer updates only after explicit user approval.
 - **Zero-footprint local memory writers** (`$swift-learn`, `$swift-profile-init`): write **only** inside `~/.codex/swift-craft/<project-slug>/` after showing the Russian preview/diff and receiving explicit user approval. `$swift-learn` never touches the work repository; `$swift-profile-init` writes `.super-review/profile.md` inside the work repository only on explicit `--in-repo` opt-in and approval.

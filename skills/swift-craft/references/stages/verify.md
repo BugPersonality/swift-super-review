@@ -35,7 +35,7 @@ Independently reopen the sources behind `project_patterns` and inspect the neare
 
 Independently check each approved behavior and protected path against the current files. For each requirement return a short row with the evidence (`path:line` or test), a counterexample tried, and one status: `met`, `failed`, or `unverified`. A missing behavior is a must-fix. Keep unavailable runtime checks explicit. Never infer completeness from a clean diff or a passing build.
 
-Every Stage 4 finding must cite `path:L..L` evidence and separate **must-fix violations** from **residual semantic caveats / risks**.
+Every Stage 4 finding must cite `path:L..L` evidence and separate **must-fix violations** from **residual semantic caveats / risks**. Require a broken approved requirement, verified rule or reachable failure for a must-fix. Keep caveats tied to concrete paths and identify the missing evidence. Discard hypothetical future scale and unused compatibility scenarios.
 
 ### 3. Orchestrator Disposition (after the read-only reviewer returns)
 - Compare reviewed hashes with the final files. If the checkpoint changed, stop on unexplained drift or repeat Gate 3 and a fresh review after authorized edits. Never reuse an earlier verdict for different bytes.

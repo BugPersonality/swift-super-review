@@ -29,7 +29,7 @@ References:
 
 ## 5. System Boundary Rule, Deletion Test & Anti-Sycophancy
 - **System Boundary Rule:** validate untrusted data and handle `.unknown` fallbacks at external trust boundaries (BDUI/API JSON, deep links, raw user input, persistence migrations). Inside internal layers (`View`, `ViewModel`, `Mapper`), trust Swift's type system without speculative `guard`/`if` or `?? ""` defaults.
-- **Deletion Test & concrete simplicity:** prefer concrete types over single-implementation protocols, pass-through wrappers, unused generics, speculative flags/analytics, swallowed errors (`try?` / empty `catch {}`), dead code, and narration comments. Every task-owned changed line must trace directly to the Spec Gate.
+- **Deletion Test:** For each added or retained mechanism in the changed path, identify which approved requirement, caller, test seam or reachable failure justifies it. Check whether a guard or fallback masks the original error. For optimizations compare the same workload before and after when authorized, otherwise mark the effect unverified.
 - **Anti-sycophancy on simplification:** when removing redundant checks, preserve every required root invariant and verify boundary counterexamples before finalizing.
 - **Zero repo config footprint:** zero memory or config files created or modified inside the work repository.
 

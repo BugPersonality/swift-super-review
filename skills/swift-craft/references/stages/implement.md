@@ -18,7 +18,7 @@ Follow the active host harness to spawn **1 fresh sequential write subagent** wi
 - **Strict sequential writes:** never spawn parallel write subagents (in FreeHand, run `freehand -p` synchronously without `&`).
 - **Sandbox fallback:** if write-capable subagents are blocked by the sandbox, execute Stage 3 sequentially in the orchestrator and record `Ограниченный режим (без изолированных write-сабагентов)` for Step 5 handoff.
 - **Self-Contained Implementation Packet:** pass only:
-  1. Stage 3 write mandate + the Contract Amendment Protocol below (`~/.codex/swift-craft/` is strictly read-only; zero config/memory files in the work repo).
+  1. Stage 3 write mandate including relevant failure evidence from [correction cycles](../workflow.md) and the Contract Amendment Protocol below (`~/.codex/swift-craft/` is strictly read-only; zero config/memory files in the work repo).
   2. Approved Spec Gate blueprint verbatim.
   3. Phase 0 `Context Packet` including `project_patterns` and full untruncated `active_rules_inline` per [memory-read-contract.md](../shared/memory-read-contract.md).
   4. Paths to opened Golden Exemplar(s), verified reused Data/Mapper & View symbol files, and Stage 2 scaffolded files (or target files in `Direct` mode).
@@ -30,7 +30,7 @@ Follow the active host harness to spawn **1 fresh sequential write subagent** wi
 - Reopen each role's example, consumer and symbol from `project_patterns` before editing, even in Direct mode. Reuse verified APIs and follow the module's actual ownership of state, mapping and formatting. Keep the View declarative within that architecture. Never introduce a layer just to match a different module.
 - For an unplanned helper or component, search analogous call sites, the target module, extensions, shared roots and existing imports by behavior and signature. Prefer existing composition. Record any concrete incompatibility before introducing a local alternative, within the approved scope.
 - Validate external data at trust boundaries (preserving BDUI list granularity: `@LossyArray` + `compactMap` + forward-compatible `UNKNOWN` extra states vs widget-level required root invariants) while trusting Swift types inside internal layers.
-- Keep diffs surgical: every changed line traces directly to the Spec Gate.
+- Fix the cause across affected callers, contracts and tests within the Spec Gate. Remove superseded paths in scope. Escalate missing scope under Tier 2. Never silence the failure or weaken a check to pass.
 
 ## 3. Contract Amendment Protocol
 
@@ -58,7 +58,7 @@ Before invoking Stage 4, run these checks in the orchestrator:
 
 When the user responds after Step 5 with corrections, style tweaks, or MR review feedback:
 
-1. Confirm rework stays inside the approved gate or obtain a new approval. Capture a fresh baseline before editing. **Never re-run Stage 2 stubs over completed code.** Rework always runs in **`Direct`** mode.
+1. Check feedback against current behavior and the approved contract. Respect explicit product choices. If the full request is already satisfied, show the evidence and stop. For remaining changes, confirm scope or obtain new approval and capture a fresh baseline. **Never re-run Stage 2 stubs over completed code.** Rework always runs in **`Direct`** mode.
 2. **Refresh `project_patterns` for affected roles:** check current project memory, siblings and APIs again. Re-match `Scope` and `Boundary` for new roles and preserve the original task's explicit exceptions. Verify feedback against `active_rules_inline` and `ios_min`. Escalate a new conflict before editing.
 3. **Spawn 1 fresh Rework implementer with anti-sycophancy root-invariant protection:** before removing checks in response to simplification feedback, classify each check as:
    - *(a) Root invariant* (e.g., required top-level widget field or zero valid items),

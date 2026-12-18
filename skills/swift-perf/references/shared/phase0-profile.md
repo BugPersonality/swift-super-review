@@ -2,19 +2,21 @@
 
 Run Phase 0 in the Orchestrator (strictly read-only) before spawning any child agent. Build a compact **Context Packet** and pass it verbatim to every child so no agent guesses deployment targets, business scope, active memory rules, or unverified dependencies.
 
+Start with the requested outcome. Treat proposed causes and fixes from users, reviews and agents as hypotheses. Check them against the actual Swift target, callers and external boundaries. Respect explicit product choices and verified project policy. When the contract already holds, leave the code alone.
+
 ## 0.1 Task Scope Contract & Unverified Sources
 
 1. **Explicit task context (highest priority):**
    - Read any attached FFD, spec, or requirements text directly.
    - If the user provides a ticket/MR ID or URL and has an already-configured **read-only** MCP server in Codex/FreeHand, fetch summary, acceptance criteria, and non-goals via read-only MCP tools only (never mutate tickets or require a bundled MCP server).
 2. **Fallback (`diff-only`):**
-   - Without an FFD, ticket, or requirements, mark `source: diff-only` and judge scope strictly by diff coherence and the user's prompt — never invent business requirements.
+   - Without an FFD, ticket, or requirements, mark `source: diff-only` and judge scope strictly by diff coherence and the user's prompt — never invent business requirements. Keep supplied observations separate from requirements.
 3. **Unverified external sources (`unverified_sources`):**
    - Explicitly list every referenced external source you could not read (e.g., inaccessible Figma designs, external localization/CMS specs, private backend contract docs). Downstream agents must treat claims depending on these sources as unconfirmed rather than proven.
 4. **Git index vs working-tree state (`git_index_status`):**
    - Run `git status --short` (read-only). If any touched file shows staged-vs-working-tree drift (`MM`, `AM`, or mixed staged/unstaged changes), record the exact inspected diff boundary in `git_index_status` and surface a one-line Russian warning in the final output — never run `git add` silently.
 
-Summarize into `task_scope_contract`: `source`, `goal` (1–3 sentences), `in_scope`, and `out_of_scope` (explicit non-goals, especially untouched shared components).
+Summarize into `task_scope_contract`: `source`, `goal` (1–3 sentences), `in_scope`, and `out_of_scope` (explicit non-goals, especially untouched shared components). Include relevant workload bounds, measurements or compatibility commitments with their sources when known. Never infer them from a framework choice or a hypothetical future client. Ask only when a missing constraint changes a decision.
 
 ## 0.2 Universal Build-System & Target Detection
 
@@ -131,6 +133,7 @@ zones:
 task_scope_contract:
   source: "mcp:IOS-1422" # or "ffd:docs/spec.md" | "prompt" | "diff-only"
   goal: "..."
+  evidence: ["<observed input, constraint or measurement and source>"] # omit if absent
   in_scope: ["..."]
   out_of_scope: ["..."]
 ```

@@ -4,8 +4,8 @@ Find hot-path bottlenecks in persistence (`SwiftData`, `CoreData`, `GRDB`/`SQLit
 
 ## 1. SwiftData (`[iOS 17+]` — Only When `ios_min >= 17` and `SwiftData` Is Used)
 
-1. **`@ModelActor` main-actor binding trap:** `@ModelActor` binds `DefaultSerialModelExecutor(modelContext:)` to the executor active during `init(modelContainer:)`. Constructing `SyncModelActor(modelContainer: container)` directly on `@MainActor` (`App.init`, `View.init`, `@MainActor ViewModel`) pins background database work to main-actor contention — construct inside `Task.detached` or a `@concurrent` factory (`[Swift 6.2+]`).
-2. **`save()` inside loops:** Calling `try modelContext.save()` per imported row triggers per-row SQLite `fsync` stalls (orders-of-magnitude slowdown); batch saves in chunks or once per transaction.
+1. **`@ModelActor` execution:** Inspect where the context is created, which executor performs the expensive work and where callers wait. Verify actual contention before suggesting changes to isolation.
+2. **`save()` inside loops:** Count saves at the observed import size. Verify transaction and failure semantics before proposing batching. A save count alone cannot establish disk flushes or elapsed time.
 3. **Unbounded main-actor queries:** `@Query` or `FetchDescriptor` without `fetchLimit` or `#Predicate` (filtering entire tables in Swift memory) or missing `#Index` (`[iOS 18+]` only) on filtered/sorted columns of growing tables.
 
 ## 2. CoreData (`[All iOS]`)
@@ -17,13 +17,13 @@ Find hot-path bottlenecks in persistence (`SwiftData`, `CoreData`, `GRDB`/`SQLit
 
 ## 3. GRDB / SQLite (`[All iOS]`)
 
-- Repeated individual `INSERT`/`UPDATE` statements outside one `dbQueue.write` / `dbPool.write` transaction (`N× fsync`).
+- Inspect transaction boundaries around repeated `INSERT`/`UPDATE` statements, including surrounding `dbQueue.write` / `dbPool.write` calls.
 - Heavy synchronous `dbQueue.read` / `dbPool.read` on `@MainActor` (`dbQueue` additionally blocks reads behind concurrent background writes — prefer WAL-mode `DatabasePool` + async reads under write load).
 - Recurring `WHERE`/`ORDER BY`/`JOIN` queries over unindexed columns of growing tables (verify schema migrations).
 
 ## 4. BDUI / JSON Decoding (`[All iOS]`)
 
-- **Large BDUI tree decoding on `@MainActor`:** Decoding and recursively mapping large screen responses inside a `@MainActor ViewModel` or `View` during load/pagination (offload to a background actor/service; under `[Swift 6.2+]` `SE-0461`, mark `@concurrent`).
+- **Large BDUI tree decoding:** Trace the execution context of decoding and recursive mapping during load or pagination before proposing an actor change.
 - **Per-element formatter/decoder allocation:** Instantiating `ISO8601DateFormatter()` or `JSONDecoder()` inside `init(from:)` for every element of an N-item array.
 - **Double decoding:** Re-serializing widget subtrees via `JSONSerialization.data` + a fresh `JSONDecoder` inside a loop instead of decoding directly via `Decoder` / `KeyedDecodingContainer`.
 

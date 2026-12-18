@@ -2,7 +2,7 @@
 
 Orchestrator playbook. Load **only** the active host harness — [codex-harness.md](shared/codex-harness.md) in Codex CLI/App OR [freehand-harness.md](shared/freehand-harness.md) in FreeHand (never both) — inheriting the session model and reasoning effort unless explicitly overridden. Load each phase's shared reference only when that phase runs.
 
-Strip caller-supplied architectural opinions or severity guesses before briefing readers; preserve only target scope, optional ticket/FFD/spec, language override (default: **Russian**), and explicit model/concurrency overrides.
+Preserve the target, ticket/FFD/spec, documented constraints with sources, language override (default **Russian**) and explicit model/concurrency overrides. Strip architectural opinions and severity guesses before briefing readers.
 
 ## 1. Phase 0 — Context, Memory & Git Index Check
 
